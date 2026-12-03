@@ -30,6 +30,10 @@ func TestEveryPageRenders(t *testing.T) {
 		`INSERT INTO gpp_matches VALUES (2, 'de_nuke', 'team_A', 'team_B', 0, 0, '', '2026-11-02T20:00:00', NULL, NULL)`,
 		`INSERT INTO gpp_players VALUES (1, 11, '<b>asta</b>', 'team_A', 2, 0, 0, 200, 1, 1)`,
 		`INSERT INTO gpp_players VALUES (1, 22, 'baz', 'team_B', 0, 1, 0, 50, 0, 0)`,
+		`INSERT INTO gpp_players VALUES (1, 31, 'p31', 'team_A', 0, 0, 0, 0, 0, 0)`,
+		`INSERT INTO gpp_players VALUES (1, 32, 'p32', 'team_B', 0, 0, 0, 0, 0, 0)`,
+		`INSERT INTO gpp_players VALUES (1, 33, 'p33', 'team_A', 0, 0, 0, 0, 0, 0)`,
+		`INSERT INTO gpp_players VALUES (1, 34, 'p34', 'team_B', 0, 0, 0, 0, 0, 0)`,
 		`INSERT INTO gpp_players VALUES (2, 11, '<b>asta</b>', 'team_A', 0, 0, 0, 0, 0, 0)`,
 	} {
 		if _, err := g.Exec(q); err != nil {

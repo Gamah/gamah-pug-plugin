@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -84,8 +85,8 @@ func scanMatch(row interface{ Scan(...any) error }, extra ...any) (Match, error)
 
 // RecentMatches is newest first by id: matchid is assigned in order, and started_at is only
 // second-precision.
-func RecentMatches(db *sql.DB, limit, offset int) ([]Match, error) {
-	rows, err := db.Query(`SELECT `+matchColumns(db)+` FROM gpp_matches m
+func RecentMatches(db *sql.DB, limit, offset int, skip []int64) ([]Match, error) {
+	rows, err := db.Query(`SELECT `+matchColumns(db)+` FROM gpp_matches m WHERE 1`+notIn(skip)+`
 		ORDER BY m.matchid DESC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
@@ -104,7 +105,7 @@ func RecentMatches(db *sql.DB, limit, offset int) ([]Match, error) {
 
 // AllMatches is every match, oldest first: what the demo backfill walks.
 func AllMatches(db *sql.DB) ([]Match, error) {
-	ms, err := RecentMatches(db, -1, 0)
+	ms, err := RecentMatches(db, -1, 0, nil)
 	for i, j := 0, len(ms)-1; i < j; i, j = i+1, j-1 {
 		ms[i], ms[j] = ms[j], ms[i]
 	}
@@ -163,8 +164,8 @@ func scanTotals(rows *sql.Rows) (Totals, error) {
 }
 
 // PlayerTotals is one player's totals, or nil if they never played.
-func PlayerTotals(db *sql.DB, steamID uint64) (*Totals, error) {
-	rows, err := db.Query(totalsSelect+` WHERE p.steamid64 = ? GROUP BY p.steamid64`, int64(steamID))
+func PlayerTotals(db *sql.DB, steamID uint64, skip []int64) (*Totals, error) {
+	rows, err := db.Query(totalsSelect+` WHERE p.steamid64 = ?`+notIn(skip)+` GROUP BY p.steamid64`, int64(steamID))
 	if err != nil {
 		return nil, err
 	}
@@ -177,8 +178,8 @@ func PlayerTotals(db *sql.DB, steamID uint64) (*Totals, error) {
 }
 
 // Leaderboard is everyone by matches played, then kills.
-func Leaderboard(db *sql.DB, limit int) ([]Totals, error) {
-	rows, err := db.Query(totalsSelect+` GROUP BY p.steamid64 ORDER BY COUNT(*) DESC, SUM(p.kills) DESC LIMIT ?`, limit)
+func Leaderboard(db *sql.DB, limit int, skip []int64) ([]Totals, error) {
+	rows, err := db.Query(totalsSelect+` WHERE 1`+notIn(skip)+` GROUP BY p.steamid64 ORDER BY COUNT(*) DESC, SUM(p.kills) DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -201,11 +202,11 @@ type MatchLine struct {
 }
 
 // PlayerMatches is the matches one player appeared in, newest first.
-func PlayerMatches(db *sql.DB, steamID uint64, limit int) ([]MatchLine, error) {
+func PlayerMatches(db *sql.DB, steamID uint64, limit int, skip []int64) ([]MatchLine, error) {
 	rows, err := db.Query(`SELECT `+matchColumns(db)+`,
 			p.name, p.team, p.kills, p.deaths, p.assists, p.damage, p.headshots, p.mvps
 		FROM gpp_players p JOIN gpp_matches m ON m.matchid = p.matchid
-		WHERE p.steamid64 = ? ORDER BY m.matchid DESC LIMIT ?`, int64(steamID), limit)
+		WHERE p.steamid64 = ?`+notIn(skip)+` ORDER BY m.matchid DESC LIMIT ?`, int64(steamID), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -219,6 +220,38 @@ func PlayerMatches(db *sql.DB, steamID uint64, limit int) ([]MatchLine, error) {
 			return nil, err
 		}
 		out = append(out, MatchLine{m, s})
+	}
+	return out, rows.Err()
+}
+
+// notIn leaves out the matches in skip. They are integers, so they go into the SQL as text.
+func notIn(skip []int64) string {
+	if len(skip) == 0 {
+		return ""
+	}
+	ids := make([]string, len(skip))
+	for i, id := range skip {
+		ids[i] = strconv.FormatInt(id, 10)
+	}
+	return " AND m.matchid NOT IN (" + strings.Join(ids, ",") + ")"
+}
+
+// ShortHanded is every match with fewer than min players recorded. GPP writes no row for a bot, so
+// these are the bot runs and walk-throughs played before demos could say so.
+func ShortHanded(db *sql.DB, min int) ([]int64, error) {
+	rows, err := db.Query(`SELECT m.matchid FROM gpp_matches m
+		WHERE (SELECT COUNT(*) FROM gpp_players p WHERE p.matchid = m.matchid) < ?`, min)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
 	}
 	return out, rows.Err()
 }

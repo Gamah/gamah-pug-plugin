@@ -39,7 +39,9 @@ Both are static binaries (pure-Go SQLite), so building here and copying them to 
   and headshots agree with `gpp_players` exactly on the matches checked; damage reads a little lower,
   because over-damage on a killing blow is not counted.
 - **A bot in a live round makes it a test run**, stored as `bots` with nothing else. GPP writes no
-  row for a bot and `count_bots` stays off, so a real pug never has one.
+  row for a bot and `count_bots` stays off, so a real pug never has one. The site leaves test runs out
+  of every list and total, and so a match with fewer than six players that no clean demo vouches for:
+  the bot runs from before demos were recorded (`internal/site/testruns.go`).
 - **Players are read off the controller and pawn entities, not demoinfocs' Player objects**, which go
   stale for a player who reconnects into another slot and hand their kills to someone else. An event's
   `userid`, the spotted mask's bits and a controller's entity index minus one are all the same slot.

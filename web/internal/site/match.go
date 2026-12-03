@@ -24,7 +24,7 @@ func (s *Server) matches(w http.ResponseWriter, r *http.Request) {
 	}
 	defer db.Close()
 	// One more than a page, so "older" appears only when there is an older page.
-	ms, err := gppdb.RecentMatches(db, pageSize+1, pg*pageSize)
+	ms, err := gppdb.RecentMatches(db, pageSize+1, pg*pageSize, s.testRuns(db))
 	if err != nil {
 		s.fail(w, err)
 		return

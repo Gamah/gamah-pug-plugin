@@ -18,7 +18,7 @@ func (s *Server) players(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer db.Close()
-	board, err := gppdb.Leaderboard(db, 500)
+	board, err := gppdb.Leaderboard(db, 500, s.testRuns(db))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -81,7 +81,8 @@ func (s *Server) player(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer db.Close()
-	tot, err := gppdb.PlayerTotals(db, steam)
+	skip := s.testRuns(db)
+	tot, err := gppdb.PlayerTotals(db, steam, skip)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -90,7 +91,7 @@ func (s *Server) player(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, fmt.Sprintf("Nobody with SteamID %d has played a match here.", steam))
 		return
 	}
-	history, err := gppdb.PlayerMatches(db, steam, 500)
+	history, err := gppdb.PlayerMatches(db, steam, 500, skip)
 	if err != nil {
 		s.fail(w, err)
 		return

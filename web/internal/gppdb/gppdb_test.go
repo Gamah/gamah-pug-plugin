@@ -69,7 +69,7 @@ func seed(t *testing.T, ddl string) *sql.DB {
 
 func TestRecentMatchesNewestFirstWithPlayerCounts(t *testing.T) {
 	db := seed(t, writerDDL(t))
-	ms, err := RecentMatches(db, 10, 0)
+	ms, err := RecentMatches(db, 10, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestRecentMatchesNewestFirstWithPlayerCounts(t *testing.T) {
 	if ms[0].Players != 0 || ms[1].Players != 2 || ms[0].Finished() || !ms[1].Finished() {
 		t.Fatalf("players/finished: %+v", ms)
 	}
-	page, _ := RecentMatches(db, 1, 1)
+	page, _ := RecentMatches(db, 1, 1, nil)
 	if len(page) != 1 || page[0].ID != 2 {
 		t.Fatalf("paging: %+v", page)
 	}
@@ -98,21 +98,21 @@ func TestScoreboardAndSteamIDRoundTrip(t *testing.T) {
 
 func TestTotalsCountWinsByTeamAndUseTheLatestName(t *testing.T) {
 	db := seed(t, writerDDL(t))
-	tot, err := PlayerTotals(db, asta)
+	tot, err := PlayerTotals(db, asta, nil)
 	if err != nil || tot == nil {
 		t.Fatal(tot, err)
 	}
 	if tot.Name != "asta_v2" || tot.Matches != 2 || tot.Wins != 1 || tot.Kills != 36 || tot.Damage != 4900 {
 		t.Fatalf("%+v", tot)
 	}
-	if none, _ := PlayerTotals(db, 1); none != nil {
+	if none, _ := PlayerTotals(db, 1, nil); none != nil {
 		t.Fatalf("stranger: %+v", none)
 	}
-	lb, _ := Leaderboard(db, 10)
+	lb, _ := Leaderboard(db, 10, nil)
 	if len(lb) != 2 || lb[0].SteamID != baz { // same matches, baz has more kills
 		t.Fatalf("%+v", lb)
 	}
-	pm, _ := PlayerMatches(db, baz, 10)
+	pm, _ := PlayerMatches(db, baz, 10, nil)
 	if len(pm) != 2 || pm[0].Match.ID != 2 || pm[0].Score.Kills != 24 {
 		t.Fatalf("%+v", pm)
 	}
@@ -137,5 +137,22 @@ func TestDemoColumnIsOptional(t *testing.T) {
 	db = seed(t, old)
 	if m, err := GetMatch(db, 2); err != nil || m == nil || m.Map != "de_nuke" {
 		t.Fatal(m, err)
+	}
+}
+
+func TestSkippedMatchesLeaveListsAndTotals(t *testing.T) {
+	db := seed(t, writerDDL(t))
+	skip := []int64{2}
+	if ms, _ := RecentMatches(db, 10, 0, skip); len(ms) != 2 || ms[1].ID != 1 {
+		t.Fatalf("%+v", ms)
+	}
+	if tot, _ := PlayerTotals(db, asta, skip); tot == nil || tot.Matches != 1 {
+		t.Fatalf("%+v", tot)
+	}
+	if pm, _ := PlayerMatches(db, baz, 10, skip); len(pm) != 1 || pm[0].Match.ID != 1 {
+		t.Fatalf("%+v", pm)
+	}
+	if short, _ := ShortHanded(db, 2); len(short) != 1 || short[0] != 3 {
+		t.Fatalf("short-handed: %v", short)
 	}
 }
