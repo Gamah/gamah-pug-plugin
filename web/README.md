@@ -43,6 +43,32 @@ played, `/player/{steamid64}` one player's totals and their matches, `/demos` th
   default. Change that format and the links go quiet rather than wrong. A `demo` column on
   `gpp_matches`, written by the plugin, is what would make this exact.
 
+## Line of sight
+
+A Go module beside the site (`web/go.mod`), engine-free:
+
+    web/internal/visibility           Load(mesh) and (*Mesh).Visible(from, to), a BVH over triangles
+    web/internal/visibility/extract   vpk, compiled resource, binary KV3 and Rubikon physics readers
+    web/cmd/gpp-mesh                  map vpk -> sight-blocking mesh
+    web/cmd/gpp-viscompare            mesh line of sight against the spotted flag over a demo
+
+    export PATH=$HOME/.local/share/toolchains/go1.27.4/bin:$PATH
+    cd web && go test ./internal/visibility/...
+    go run ./cmd/gpp-mesh -vpk /home/steam/cs2/game/csgo/maps/de_dust2.vpk -o de_dust2.mesh
+    go run ./cmd/gpp-viscompare -demo match.dem -mesh de_dust2.mesh
+
+The mesh file is awpy's `AWMH` layout, so awpy-data's published meshes load here too. Meshes and demos
+are build output, not source: never commit them.
+
+- **The mesh is the map's `world_physics` and nothing else.** Smokes, players and anything an entity
+  places (`func_brush`, props) are not in it, and a CS2 update that ships a new map vpk means a new mesh.
+  `gpp-mesh` drops clip brushes, sky, `passbullets`, glass and chain-link; grates and railings stay, so
+  they block sight that the game allows.
+- **Bit `n` of a pawn's `m_bSpottedByMask` is the player whose controller entity index is `n + 1`.**
+  The flag is set only while the spotter faces the target and is not flashed, rises a median 250 ms
+  after mesh line of sight, and was unset at the kill tick for a quarter of clean gun kills.
+  [SOURCE: measured with `gpp-viscompare` on a de_dust2 pug demo, CS2 1.42.0.1, 2026-12-03]
+
 ## Deploying it
 
 A systemd unit on the game VM, bound to localhost, reverse-proxied by whatever already holds the
