@@ -174,3 +174,24 @@ func TestCleanShotsAndCounterStrafeUseTheWeaponFloor(t *testing.T) {
 		t.Fatalf("%v", r.Floors)
 	}
 }
+
+func TestLinkDemo(t *testing.T) {
+	ms := []Candidate{
+		{ID: 1, Map: "de_dust2", Team1: "team_moDifyyouRse", Team2: "team_mntLLL", EndedAt: "2026-11-07T03:49:08"},
+		{ID: 2, Map: "de_dust2", Team1: "team_moDifyyouRse", Team2: "team_mntLLL", EndedAt: "2026-11-10T03:49:08"},
+		{ID: 3, Map: "de_aztec", Team1: "team_Ʀǟ", Team2: "team_σσ", EndedAt: "2026-11-21T01:24:00"},
+		{ID: 4, Map: "de_inferno", Team1: "team_A", Team2: "team_B", Demo: "whatever.dem"},
+	}
+	cases := map[string]int64{
+		"20261107-034922_de_dust2_team_moDifyyouRse_vs_team_mntLLL.dem": 1, // nearest of two
+		"20261121-012436_de_aztec_team_Ʀǟ_vs_team_σσ.dem":               3,
+		"whatever.dem": 4, // recorded by the plugin
+		"20261107-034922_de_dust2_team_X_vs_team_Y.dem": 0,
+		"auto-20261107-de_dust2.dem":                    0,
+	}
+	for file, want := range cases {
+		if got := LinkDemo(file, ms); got != want {
+			t.Errorf("%s: %d, want %d", file, got, want)
+		}
+	}
+}
