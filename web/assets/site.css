@@ -375,3 +375,13 @@ tr.team-head .score {
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; animation: none !important; }
 }
+
+/* ── Definitions under a stat table ──────────────────────────────────────── */
+dl.legend { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1.2rem; margin: 0 0 1.6rem; font-size: .82rem; }
+dl.legend dt { color: var(--ink); font-weight: 600; }
+dl.legend dd { margin: 0; color: var(--dim); }
+@media (max-width: 40rem) { dl.legend { grid-template-columns: 1fr; } dl.legend dd { margin-bottom: .35rem; } }
+
+/* ── Round-by-round grid: one narrow cell per round ──────────────────────── */
+table.rounds th.num, table.rounds td.num { padding-left: .3rem; padding-right: .3rem; min-width: 1.6rem; text-align: center; }
+table.rounds td.ct, table.rounds td.t { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--team) 55%, transparent); }

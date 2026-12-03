@@ -1,0 +1,8 @@
+{{define "content"}}<header class="page-head"><p class="kicker">History</p><h1>Matches</h1></header>
+{{with .Body}}{{if not .Rows}}<div class="empty"><h3>No matches yet</h3><p>A match appears here once it goes live.</p></div>{{else}}
+<div class="table-wrap"><table>
+<thead><tr><th>When</th><th>Map</th><th>Match</th><th class="num">Score</th><th class="num">Players</th><th>Demo stats</th></tr></thead><tbody>
+{{range .Rows}}<tr><td class="dim">{{.When}}</td><td>{{.Map}}</td><td><a href="/match/{{.ID}}">{{.Team1}} vs {{.Team2}}</a></td><td class="num">{{if .Finished}}{{.Score1}} : {{.Score2}}{{else}}<span class="state live">live or abandoned</span>{{end}}</td><td class="num">{{.Players}}</td><td class="dim">{{.Stats}}</td></tr>
+{{end}}</tbody></table></div>
+<nav class="pager">{{if ge .Newer 0}}<a href="/?page={{.Newer}}">Newer</a>{{else}}<span>Newer</span>{{end}}{{if .Older}}<a href="/?page={{.Older}}">Older</a>{{else}}<span>Older</span>{{end}}</nav>
+{{end}}{{end}}{{end}}

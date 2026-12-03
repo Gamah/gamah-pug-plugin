@@ -9,6 +9,7 @@ CounterStrikeSharp plugin, plus an optional Discord bot.
                        while discord.base_url is empty
     examples/cfg/gpp/  the three phase cfgs the plugin execs: warmup, knife, live
     examples/          a filled-in Gpp.json, install.sh, rcon.py, bot-test.sh
+    web/               the stats site and the demo parser (Go)
     docs/              what spans files
 
 Build and test:
@@ -16,6 +17,7 @@ Build and test:
     export PATH=$HOME/.local/share/toolchains/dotnet10:$PATH
     dotnet build -c Release plugin/Gpp/Gpp.csproj
     dotnet test plugin/Gpp.Tests/Gpp.Tests.csproj
+    cd web && go test ./...        # Go from ~/.local/share/toolchains, 1.25 or later
 
 There is no CS2 server on this machine, so anything that touches the engine is verified by review and
 by deploying it. Anything that does not should be moved behind a plain signature and tested: that is

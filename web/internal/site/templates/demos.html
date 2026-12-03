@@ -1,0 +1,6 @@
+{{define "content"}}<header class="page-head"><p class="kicker">Recordings</p><h1>Demos</h1></header>
+{{with .Body}}{{if not .Configured}}<div class="empty"><h3>No demo directory</h3><p>The site was started without GPP_DEMOS.</p></div>{{else if not .Rows}}<div class="empty"><h3>No demos on disk</h3><p>GPP records one per match when demos are on.</p></div>{{else}}
+<div class="table-wrap"><table>
+<thead><tr><th>File</th><th class="num">Size</th><th>Recorded</th><th>Match</th><th>Stats</th></tr></thead><tbody>
+{{range .Rows}}<tr><td><a href="/demos/{{.File}}">{{.File}}</a></td><td class="num">{{.Size}}</td><td class="dim">{{.When}}</td><td>{{if .MatchID}}<a href="/match/{{.MatchID}}">{{.MatchID}}</a>{{else}}<span class="dim">&ndash;</span>{{end}}</td><td class="dim"{{if .Note}} title="{{.Note}}"{{end}}>{{.Status}}</td></tr>
+{{end}}</tbody></table></div>{{end}}{{end}}{{end}}

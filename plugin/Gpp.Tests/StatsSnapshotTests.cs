@@ -73,12 +73,10 @@ public class StatsSnapshotTests : IDisposable
         Seed(db);
         StatsStore.Snapshot(db, Copy);
 
-        using var read = StatsQueries.OpenReadOnly(Copy);
-        var matches = StatsQueries.RecentMatches(read, 10);
-
-        Assert.Equal(new long[] { 1 }, matches.Select(m => m.MatchId));
-        Assert.Equal("de_aztec", matches[0].Map);
-        Assert.Equal(1, matches[0].Players);
+        using var read = OpenReadOnly(Copy);
+        Assert.Equal(new long[] { 1 }, MatchIds(read));
+        Assert.Equal("de_aztec", Scalar(read, "SELECT map FROM gpp_matches WHERE matchid = 1"));
+        Assert.Equal(1L, Scalar(read, "SELECT COUNT(*) FROM gpp_players WHERE matchid = 1"));
     }
 
     [Fact]
@@ -91,8 +89,8 @@ public class StatsSnapshotTests : IDisposable
         StatsStore.StartMatch(db, 2, "de_cpl_mill", "team_Cyd", "team_Dee", Started.AddHours(1));
         StatsStore.Snapshot(db, Copy);
 
-        using var read = StatsQueries.OpenReadOnly(Copy);
-        Assert.Equal(new long[] { 2, 1 }, StatsQueries.RecentMatches(read, 10).Select(m => m.MatchId));
+        using var read = OpenReadOnly(Copy);
+        Assert.Equal(new long[] { 2, 1 }, MatchIds(read));
     }
 
     [Fact]
@@ -106,8 +104,8 @@ public class StatsSnapshotTests : IDisposable
 
         StatsStore.Snapshot(db, Copy);
 
-        using var read = StatsQueries.OpenReadOnly(Copy);
-        Assert.Single(StatsQueries.RecentMatches(read, 10));
+        using var read = OpenReadOnly(Copy);
+        Assert.Single(MatchIds(read));
     }
 
     [Fact]
@@ -120,5 +118,30 @@ public class StatsSnapshotTests : IDisposable
         StatsStore.Snapshot(db, nested);
 
         Assert.True(File.Exists(nested));
+    }
+
+    // Opened the way the stats site opens it: read-only, with nothing allowed to be created beside it.
+    private static SqliteConnection OpenReadOnly(string path)
+    {
+        var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly");
+        connection.Open();
+        return connection;
+    }
+
+    private static List<long> MatchIds(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT matchid FROM gpp_matches ORDER BY matchid DESC";
+        using var reader = command.ExecuteReader();
+        var ids = new List<long>();
+        while (reader.Read()) ids.Add(reader.GetInt64(0));
+        return ids;
+    }
+
+    private static object? Scalar(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return command.ExecuteScalar();
     }
 }

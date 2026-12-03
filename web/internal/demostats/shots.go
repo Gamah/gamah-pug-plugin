@@ -17,6 +17,7 @@ const (
 	sprayMinShots = 4
 	sprayGapMs    = 250  // longer than any automatic weapon's cycle time
 	recoverDeg    = 1.5  // back within this of where the spray started
+	recoverPull   = 2.0  // a crosshair that moved less than this during the spray had nothing to recover
 	recoverMaxMs  = 1000 // a crosshair not back by then was moved somewhere else on purpose
 )
 
@@ -133,7 +134,8 @@ const (
 	notRecovered
 )
 
-// recoverSpray times how long the crosshair takes to come back to where the spray started.
+// recoverSpray times how long the crosshair takes to come back to where the spray started, for a
+// spray where the player pulled against the recoil; one who did not has nothing to come back from.
 func recoverSpray(t *Timeline, p int, sp []Shot, all []Shot) (float64, recovery) {
 	first, last := sp[0].Tick, sp[len(sp)-1].Tick
 	s0, ok := sample(frameAt(t, first), p)
@@ -141,6 +143,16 @@ func recoverSpray(t *Timeline, p int, sp []Shot, all []Shot) (float64, recovery)
 		return 0, recoveryUnknown
 	}
 	origin := ViewDir(s0.Pitch, s0.Yaw)
+	pulled := false
+	for fi := sort.Search(len(t.Frames), func(i int) bool { return t.Frames[i].Tick > first }); fi < len(t.Frames) && t.Frames[fi].Tick <= last; fi++ {
+		if s, ok := sample(&t.Frames[fi], p); ok && AngleDeg(ViewDir(s.Pitch, s.Yaw), origin) >= recoverPull {
+			pulled = true
+			break
+		}
+	}
+	if !pulled {
+		return 0, recoveryUnknown
+	}
 	nextShot := math.MaxInt
 	if i := sort.Search(len(all), func(i int) bool { return all[i].Tick > last }); i < len(all) {
 		nextShot = all[i].Tick

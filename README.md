@@ -24,7 +24,7 @@ The bot does need the plugin: it has no way to know who drafted whom otherwise.
 plugin/Gpp/        CounterStrikeSharp plugin (C#, .NET 10)
 plugin/Gpp.Tests/  the engine-free rules and the stats SQL, under xunit
 bot/               Discord companion (Python) - optional
-web/Gpp.Web/       the stats site (C#, .NET 10) - a read-only reader of gpp.db
+web/               the stats site and the demo parser (Go) - readers of gpp.db and the demos
 docs/              deployment, the match engine, the overlay, and the plugin <-> bot contract
 examples/          a filled-in Gpp.json, the three phase cfgs, and an install script to adapt
 ```

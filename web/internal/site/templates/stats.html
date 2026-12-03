@@ -1,0 +1,28 @@
+{{define "content"}}{{with .Body}}<header class="page-head">
+  {{if .Kicker}}<p class="kicker">{{.Kicker}}</p>{{end}}
+  {{with .Score}}<div class="scoreline">
+    <div class="side {{.Class1}}{{if .Win1}} win{{end}}"><span class="team-name">{{.Team1}}{{if .Note1}}<small>{{.Note1}}</small>{{end}}</span><b class="score">{{.Score1}}</b></div>
+    <span class="vs">:</span>
+    <div class="side {{.Class2}}{{if .Win2}} win{{end}}"><b class="score">{{.Score2}}</b><span class="team-name">{{.Team2}}{{if .Note2}}<small>{{.Note2}}</small>{{end}}</span></div>
+  </div>{{else}}<h1>{{.Heading}}</h1>{{end}}
+  {{if .Meta}}<p class="meta">{{range $i, $m := .Meta}}{{if $i}} &middot; {{end}}{{if $m.Href}}<a{{if $m.Class}} class="{{$m.Class}}"{{end}} href="{{$m.Href}}">{{$m.Text}}</a>{{else}}{{$m.Text}}{{end}}{{end}}</p>{{end}}
+</header>
+{{if .Tiles}}{{template "tiles" .Tiles}}{{end}}
+{{if .Tabs}}{{template "tabs" .Tabs}}{{end}}
+{{template "notice" .Notice}}
+{{range .Sections}}{{if .Heading}}<h2>{{.Heading}}</h2>{{end}}{{if .Text}}<p class="dim">{{.Text}}</p>{{end}}{{with .Table}}{{template "table" .}}{{end}}
+{{end}}
+{{if .Timeline}}<h2>Rounds</h2>{{template "timeline" .Timeline}}{{end}}
+{{with .Grid}}<h2>Round by round</h2><div class="table-wrap"><table class="rounds">
+<thead><tr><th>Player</th>{{range .Rounds}}<th class="num">{{.}}</th>{{end}}</tr></thead>
+{{range .Groups}}<tbody class="team {{.Class}}"><tr class="team-head"><th colspan="{{$.Body.Grid.Span}}">{{.Head}}</th></tr>
+{{range .Rows}}<tr><td class="player"><a href="{{.Href}}">{{.Label}}</a></td>{{range .Cells}}<td class="{{.Class}}"{{if .Title}} title="{{.Title}}"{{end}}>{{.Text}}</td>{{end}}</tr>
+{{end}}</tbody>{{end}}</table></div>
+<p class="dim">Kills per round; &dagger; died, &deg; traded, * clutch won.</p>{{end}}
+{{with .Lines}}<h2>{{$.Body.LinesHeading}}</h2><div class="table-wrap"><table class="history">
+<thead><tr>{{range $.Body.LinesHead}}<th{{if .Num}} class="num"{{end}}{{if .Title}} title="{{.Title}}"{{end}}>{{.Label}}</th>{{end}}</tr></thead><tbody>
+{{range .}}<tr{{if .Class}} class="{{.Class}}"{{end}}>{{range .Cells}}<td class="{{.Class}}">{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else if .Result}}<span class="result {{.Result}}">{{.Text}}</span>{{else}}{{.Text}}{{end}}</td>{{end}}</tr>
+{{end}}</tbody></table></div>{{end}}
+{{if .Legend}}<h2>How these are measured</h2><dl class="legend">{{range .Legend}}<dt>{{.Label}}</dt><dd>{{.Title}}</dd>{{end}}</dl>{{end}}
+{{if .Links}}<p class="meta">{{range $i, $m := .Links}}{{if $i}} &middot; {{end}}<a href="{{$m.Href}}">{{$m.Text}}</a>{{end}}</p>{{end}}
+{{end}}{{end}}
