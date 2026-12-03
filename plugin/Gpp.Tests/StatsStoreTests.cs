@@ -65,6 +65,30 @@ public class StatsStoreTests : IDisposable
             "SELECT damage FROM gpp_players WHERE matchid = 17 AND name = 'Ada'"));
     }
 
+    // A database from before the demo column gains it, and the demo lands on its match.
+    [Fact]
+    public void SetDemoWorksOnADatabaseThatPredatesTheColumn()
+    {
+        using (var old = new SqliteConnection($"Data Source={_path}"))
+        {
+            old.Open();
+            using var command = old.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE gpp_matches (matchid INTEGER PRIMARY KEY, map TEXT NOT NULL, team1 TEXT NOT NULL,
+                    team2 TEXT NOT NULL, score1 INTEGER NOT NULL DEFAULT 0, score2 INTEGER NOT NULL DEFAULT 0,
+                    winner TEXT NOT NULL DEFAULT '', started_at TEXT NOT NULL, ended_at TEXT);
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        using var connection = StatsStore.Open(_path);
+        StatsStore.StartMatch(connection, 17, "de_mirage", "team_Ada", "team_Baz", Started);
+        Assert.Null(Scalar(connection, "SELECT demo FROM gpp_matches WHERE matchid = 17"));
+        StatsStore.SetDemo(connection, 17, "20261019-044800_de_mirage_team_Ada_vs_team_Baz.dem");
+        Assert.Equal("20261019-044800_de_mirage_team_Ada_vs_team_Baz.dem",
+            Scalar(connection, "SELECT demo FROM gpp_matches WHERE matchid = 17"));
+    }
+
     // SQLite integers are signed and a SteamID64 is not, so the only thing that matters is that what goes
     // in comes back out as the same number.
     [Fact]

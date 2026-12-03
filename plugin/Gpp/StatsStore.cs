@@ -46,7 +46,8 @@ internal static class StatsStore
                 score2     INTEGER NOT NULL DEFAULT 0,
                 winner     TEXT    NOT NULL DEFAULT '',
                 started_at TEXT    NOT NULL,
-                ended_at   TEXT
+                ended_at   TEXT,
+                demo       TEXT
             );
             CREATE TABLE IF NOT EXISTS gpp_players (
                 matchid   INTEGER NOT NULL,
@@ -62,6 +63,28 @@ internal static class StatsStore
                 PRIMARY KEY (matchid, steamid64)
             );
             """;
+        command.ExecuteNonQuery();
+
+        // A database written before the demo column existed gets it added; CREATE TABLE IF NOT EXISTS
+        // leaves an existing table alone.
+        using var columns = connection.CreateCommand();
+        columns.CommandText = "SELECT COUNT(*) FROM pragma_table_info('gpp_matches') WHERE name = 'demo'";
+        if ((long)columns.ExecuteScalar()! == 0)
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE gpp_matches ADD COLUMN demo TEXT";
+            alter.ExecuteNonQuery();
+        }
+    }
+
+    // The demo's file name, without its directory, once the recording has been moved into demo_path. It is
+    // what ties a demo to its match for the stats site and its demo parser.
+    public static void SetDemo(SqliteConnection connection, long matchId, string fileName)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE gpp_matches SET demo = $demo WHERE matchid = $matchid";
+        command.Parameters.AddWithValue("$demo", fileName);
+        command.Parameters.AddWithValue("$matchid", matchId);
         command.ExecuteNonQuery();
     }
 

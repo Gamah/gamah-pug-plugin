@@ -211,6 +211,13 @@ public partial class Gpp
             StatsStore.EndMatch(connection, matchId, score1, score2, winner, endedAt, rows));
     }
 
+    private void RecordDemo(long matchId, string fileName)
+    {
+        if (!Config.Match.StatsEnabled) return;
+        string path = DatabasePath();
+        Write(path, connection => StatsStore.SetDemo(connection, matchId, fileName));
+    }
+
     // Taken on the writing connection the moment a write commits, so the stats site reads a plain
     // non-WAL copy it needs no write access for - see StatsStore.Snapshot. A snapshot that fails must not
     // cost the rows that were just written, so it carries its own catch rather than riding Write's.

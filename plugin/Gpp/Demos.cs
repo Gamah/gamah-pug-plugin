@@ -141,13 +141,13 @@ public partial class Gpp
         string name = DemoName();
         Server.ExecuteCommand("tv_stoprecord;tv_autorecord 0");
         Logger.LogInformation("Stopped recording; collecting the demo as {Name}.dem", name);
-        CollectDemo(name, attempt: 0, lastSize: -1);
+        CollectDemo(_matchId, name, attempt: 0, lastSize: -1);
     }
 
     // The engine writes the file after tv_stoprecord, asynchronously, so this waits for a file that is
     // both new and no longer growing. Twenty tries at a second apiece: a long match's demo is tens of MB
     // and lands well inside that.
-    private void CollectDemo(string name, int attempt, long lastSize)
+    private void CollectDemo(long matchId, string name, int attempt, long lastSize)
     {
         _demoCollectTimer?.Kill();
         _demoCollectTimer = AddTimer(1.0f, () =>
@@ -159,7 +159,7 @@ public partial class Gpp
             {
                 if (attempt < 20)
                 {
-                    CollectDemo(name, attempt + 1, lastSize);
+                    CollectDemo(matchId, name, attempt + 1, lastSize);
                     return;
                 }
                 Logger.LogWarning("The match ended but GOTV wrote no demo into {Directory}. A recording "
@@ -174,7 +174,7 @@ public partial class Gpp
             {
                 if (attempt < 20)
                 {
-                    CollectDemo(name, attempt + 1, size);
+                    CollectDemo(matchId, name, attempt + 1, size);
                     return;
                 }
                 Logger.LogWarning("{Path} is still growing after {Attempts}s - leaving it where it is.",
@@ -182,7 +182,7 @@ public partial class Gpp
                 return;
             }
 
-            MoveDemo(written, name, size);
+            MoveDemo(matchId, written, name, size);
         });
     }
 
@@ -199,7 +199,7 @@ public partial class Gpp
         }
     }
 
-    private void MoveDemo(string written, string name, long size)
+    private void MoveDemo(long matchId, string written, string name, long size)
     {
         string target = Path.Join(Server.GameDirectory, "csgo", Config.Match.DemoPath.Trim('/'),
             name + ".dem").Replace('\\', '/');
@@ -210,6 +210,7 @@ public partial class Gpp
             File.Move(written, target, overwrite: true);
             _demoFile = target;
             Logger.LogInformation("Demo {Path} ({Size} bytes)", target, size);
+            RecordDemo(matchId, Path.GetFileName(target));
         }
         catch (Exception exception)
         {
