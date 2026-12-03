@@ -1,0 +1,377 @@
+/* The stats site's one stylesheet. Server-rendered pages, no JS, no web fonts.
+
+   The look is KillBeat's (`server/frontend/static/kb.css` in that repo): a warm
+   near-black shell, one red accent, uppercase dim labels, tabular figures, the
+   current place marked by a 2px red underline.
+
+   Palette, and where each value comes from in killbeat:
+
+   --bg #0a0708, --ink #f4edec      the wordmark's black and bone (assets/PROVENANCE.md), kb.css :root
+   --accent #e1101b                 the wordmark's red; fills only, never text (kb.css :root)
+   --accent-text #f04c54            the same red lifted to 5.6:1 for text and links (kb.css :root)
+   --accent-dim #6e0007             the wordmark's deep red; notices (kb.css .callout)
+   --bg-2, --panel, --panel-2,
+   --line, --line-2, --well         kb.css's warm neutral ramp off that black, verbatim
+   --dim #9c908e, --dim-2 #7a6d6c   kb.css secondary and tertiary text
+   --ct #4a8fe7                     kb.css --info, its blue; here the CT side
+   --t #f2b33d                      kb.css --gold; here the T side
+   --ok #4fd18b                     kb.css --ok; here a win and the best cell in a column
+   --radius 10px                    kb.css --radius
+
+   Type and spacing follow killbeat's docs/ui.md: 15px/1.6 system-ui body,
+   sizes 1.6 / 1 / .9 / .82 / .74 / .68rem, spacing .35 / .6 / .9 / 1.2 / 1.6 / 2.4rem.
+
+   A colour means one thing. CT and T are the two team colours and nothing else
+   wears them; red is the site's own mark (the active underline, a meter's fill,
+   a planted bomb); green is a win or a column's best. */
+
+:root {
+  color-scheme: dark;
+  --bg: #0a0708;
+  --bg-2: #100c0c;
+  --panel: #171213;
+  --panel-2: #1e1819;
+  --line: #2a2223;
+  --line-2: #3a2f30;
+  --well: #0c0908;
+  --ink: #f4edec;
+  --dim: #9c908e;
+  --dim-2: #7a6d6c;
+  --accent: #e1101b;
+  --accent-text: #f04c54;
+  --accent-dim: #6e0007;
+  --ct: #4a8fe7;
+  --t: #f2b33d;
+  --ok: #4fd18b;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+/* kb.css's top glow: a fixed layer rather than a fixed background, so scrolling repaints nothing. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(1100px 520px at 50% -220px, #241d1e 0%, rgba(30,24,25,0) 70%);
+}
+main { max-width: 66rem; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
+a { color: var(--accent-text); text-decoration: none; }
+a:hover { color: #ef3b47; text-decoration: underline; }
+h1 { font-size: 1.6rem; font-weight: 700; line-height: 1.25; margin: 0; }
+/* A section label, not a large heading. */
+h2 {
+  font-size: .82rem; text-transform: uppercase; letter-spacing: .14em;
+  color: var(--dim); margin: 2.4rem 0 .9rem; font-weight: 700;
+}
+h2:first-child { margin-top: 0; }
+code {
+  background: var(--panel); padding: .1em .35em; border-radius: 4px;
+  font-size: .9em; color: var(--ink);
+}
+.dim, .muted { color: var(--dim); }
+.note { color: var(--dim); font-size: .82rem; margin: .6rem 0; }
+.error { color: var(--accent-text); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── The bar: the whole navigation ──────────────────────────────────────────
+   <header class="site"><a class="brand" href="/">Pug stats</a>
+     <nav class="topbar"><a class="active" href="/">Matches</a>...</nav></header> */
+header.site {
+  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+  padding: .85rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+  background: rgba(10,7,8,.96);
+  position: sticky; top: 0; z-index: 20;
+}
+.brand {
+  color: var(--ink); font-weight: 800; font-size: 1rem;
+  letter-spacing: .08em; text-transform: uppercase;
+  display: inline-flex; align-items: center; gap: .5rem;
+}
+.brand:hover { color: var(--ink); text-decoration: none; }
+/* The red tick stands where killbeat's wordmark does: the one place the accent is a shape on its own. */
+.brand::before {
+  content: ""; width: .55rem; height: 1.1rem; background: var(--accent);
+  transform: skewX(-21deg); box-shadow: 0 0 9px rgba(225,16,27,.45);
+}
+nav.topbar { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+nav.topbar a {
+  padding: .35rem .7rem; border-radius: 6px;
+  color: var(--dim); font-size: .84rem; font-weight: 600; letter-spacing: .02em;
+}
+nav.topbar a:hover { color: var(--ink); background: var(--panel); text-decoration: none; }
+/* Where you are: an underline rather than a fill, so it does not read as hover. */
+nav.topbar a.active, nav.topbar a[aria-current="page"] {
+  color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ── Page header ────────────────────────────────────────────────────────────
+   <header class="page-head"> <p class="kicker">…</p> <h1>…</h1> or .scoreline <p class="meta">…</p> */
+.page-head { margin: 0 0 1.6rem; }
+.kicker {
+  margin: 0 0 .35rem; font-size: .68rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .1em; color: var(--dim);
+}
+.page-head .meta { margin: .35rem 0 0; color: var(--dim); font-size: .82rem; }
+.page-head .meta a { color: var(--dim); text-decoration: underline; text-decoration-color: var(--line-2); }
+.page-head .meta a:hover { color: var(--accent-text); }
+.steamid { font-variant-numeric: tabular-nums; }
+
+/* A match: two sides facing each other across the score. The winner's number is ink, the loser's dim.
+   <div class="scoreline">
+     <div class="side ct win"><span class="team-name">Ada</span><b class="score">13</b></div>
+     <span class="vs">:</span>
+     <div class="side t"><b class="score">9</b><span class="team-name">Bea</span></div></div> */
+.scoreline {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .9rem;
+  padding: 1.2rem 1.2rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+.scoreline .side { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+.scoreline .side:first-child { justify-content: flex-end; text-align: right; }
+.scoreline .team-name {
+  font-size: 1rem; font-weight: 700; color: var(--team, var(--ink));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.scoreline .team-name small {
+  display: block; font-size: .68rem; font-weight: 700; color: var(--dim);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+.scoreline .score {
+  font-size: 2.6rem; font-weight: 800; line-height: 1; letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums; color: var(--dim);
+}
+.scoreline .win .score { color: var(--ink); }
+.scoreline .vs { color: var(--dim-2); font-size: 1.6rem; font-weight: 800; }
+
+/* ── Team colour ────────────────────────────────────────────────────────────
+   `.ct` / `.t` set --team on anything: a .side, a tbody, a tr, a timeline cell, a tag. */
+.ct { --team: var(--ct); }
+.t  { --team: var(--t); }
+.tag {
+  display: inline-block; font-size: .68rem; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; border-radius: 999px; padding: .05rem .5rem;
+  color: var(--team, var(--dim));
+  border: 1px solid color-mix(in srgb, var(--team, var(--dim)) 45%, transparent);
+  background: color-mix(in srgb, var(--team, var(--dim)) 10%, transparent);
+}
+
+/* ── Stat tiles ─────────────────────────────────────────────────────────────
+   <div class="tiles"><div class="tile"><span class="label">ADR</span><strong>84.2</strong>
+     <span class="sub">last 10: 88.1</span></div>…</div>   killbeat's .tier-tile */
+.tiles { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1.6rem; }
+.tile {
+  flex: 1 1 8rem; min-width: 7.5rem; padding: .6rem .75rem .7rem;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  display: flex; flex-direction: column;
+}
+.tile .label {
+  font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--dim);
+}
+.tile strong {
+  font-size: 1.6rem; font-weight: 800; line-height: 1.2; letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums; color: var(--team, var(--ink));
+}
+.tile .sub { font-size: .74rem; color: var(--dim); }
+.tile .sub.up { color: var(--ok); }
+.tile .sub.down { color: var(--accent-text); }
+
+/* ── Tabs: plain links, the URL carries the tab ─────────────────────────────
+   <nav class="tabs"><a class="active" href="?tab=overview">Overview</a>…</nav>   killbeat's .page-tabs */
+nav.tabs {
+  display: flex; gap: .35rem; margin: 0 0 1.4rem;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto; scrollbar-width: none;
+}
+nav.tabs a {
+  padding: .5rem .8rem; color: var(--dim); white-space: nowrap;
+  font-size: .9rem; font-weight: 600; letter-spacing: .02em;
+}
+nav.tabs a:hover { color: var(--ink); text-decoration: none; }
+nav.tabs a.active, nav.tabs a[aria-current="page"] {
+  color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ── Tables ─────────────────────────────────────────────────────────────────
+   <div class="table-wrap"><table>…</table></div>. The wrap scrolls sideways on a
+   phone; the table never wraps a cell. */
+.table-wrap {
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  margin: 0 0 1.2rem;
+}
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td {
+  text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+tbody tr:last-child > td { border-bottom: 0; }
+thead th {
+  color: var(--dim); font-weight: 700; font-size: .68rem;
+  text-transform: uppercase; letter-spacing: .08em;
+  background: var(--panel-2); position: sticky; top: 0;
+}
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:hover > td { background: rgba(255,255,255,.018); }
+/* Sortable headers are links; aria-sort marks the column the rows are in. */
+thead th a { color: inherit; }
+thead th a:hover { color: var(--ink); text-decoration: none; }
+thead th[aria-sort] { color: var(--ink); }
+thead th[aria-sort="descending"]::after { content: " \25BE"; color: var(--accent-text); }
+thead th[aria-sort="ascending"]::after { content: " \25B4"; color: var(--accent-text); }
+td.player { font-weight: 600; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+td.player a { color: var(--ink); }
+td.player a:hover { color: var(--accent-text); }
+/* The best figure in a column, per table. */
+td.best { color: var(--ok); font-weight: 700; }
+td.dim, td .dim { color: var(--dim); }
+td.zero { color: var(--dim-2); }
+.result.win { color: var(--ok); font-weight: 600; }
+.result.loss { color: var(--accent-text); font-weight: 600; }
+.result.draw { color: var(--dim); font-weight: 600; }
+
+/* A team's rows in a scoreboard. The edge is killbeat's inset 3px strip.
+   <tbody class="team ct"><tr class="team-head"><th colspan="9">Ada <span class="tag">CT first</span>
+     <span class="score">13</span></th></tr> <tr>…</tr></tbody> */
+tbody.team > tr > td:first-child, tr.ct > td:first-child, tr.t > td:first-child {
+  box-shadow: inset 3px 0 0 var(--team);
+}
+tr.team-head > th {
+  background: color-mix(in srgb, var(--team, var(--dim)) 9%, var(--panel));
+  color: var(--team, var(--ink)); font-size: .9rem; font-weight: 700;
+  text-transform: none; letter-spacing: .01em;
+  box-shadow: inset 3px 0 0 var(--team, transparent);
+  border-top: 1px solid var(--line-2);
+}
+tbody:first-of-type tr.team-head > th { border-top: 0; }
+tr.team-head .tag { margin-left: .5rem; vertical-align: 1px; }
+tr.team-head .score {
+  float: right; font-variant-numeric: tabular-nums; font-weight: 800; color: var(--ink);
+}
+
+/* ── Inline bar for a percentage ────────────────────────────────────────────
+   <td class="num"><span class="meter" style="--v:62%"></span>62</td>
+   A 4px track like killbeat's progress bar, filled with the accent. */
+.meter {
+  display: inline-block; width: 3rem; height: 4px; margin-right: .5rem; vertical-align: middle;
+  border-radius: 2px; background-color: var(--line);
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: var(--v, 0%) 100%; background-repeat: no-repeat;
+}
+
+/* ── Round timeline ─────────────────────────────────────────────────────────
+   <ol class="timeline">
+     <li class="ct" data-end="elim" title="Round 1: CT won, elimination"><span>1</span></li>
+     <li class="half" aria-hidden="true"></li> …</ol>
+   One cell per round in the winning side's colour; the mark at its foot is how it ended:
+   elim ×, bomb a red dot, defuse a ring, time a bar. */
+.timeline {
+  list-style: none; margin: 0 0 .6rem; padding: .6rem;
+  display: flex; flex-wrap: wrap; gap: 3px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+}
+.timeline li {
+  width: 1.7rem; height: 2.4rem; border-radius: 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: .2rem 0 .25rem;
+  background: color-mix(in srgb, var(--team, var(--dim-2)) 18%, var(--well));
+  border-top: 3px solid var(--team, var(--dim-2));
+  font-size: .68rem; line-height: 1; color: var(--dim); font-variant-numeric: tabular-nums;
+}
+.timeline li::after { content: ""; display: block; height: .5rem; width: .5rem; }
+.timeline li[data-end="elim"]::after {
+  content: "\00D7"; width: auto; height: auto; font-size: .8rem; font-weight: 700; color: var(--ink);
+}
+.timeline li[data-end="bomb"]::after { border-radius: 50%; background: var(--accent); }
+.timeline li[data-end="defuse"]::after { border-radius: 50%; border: 2px solid var(--ink); }
+.timeline li[data-end="time"]::after { height: 2px; width: .6rem; margin-bottom: .2rem; background: var(--ink); }
+/* The player's own rounds, on a player's view of a match. */
+.timeline li.mine { outline: 1px solid var(--ink); outline-offset: -1px; }
+.timeline li.half {
+  width: 1px; margin: 0 .35rem; padding: 0; border: 0; background: var(--line-2);
+}
+.timeline-key {
+  display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin: 0 0 1.2rem;
+  font-size: .74rem; color: var(--dim);
+}
+.timeline-key span { display: inline-flex; align-items: center; gap: .35rem; }
+.timeline-key i {
+  display: inline-block; width: .5rem; height: .5rem; font-style: normal; line-height: .5rem;
+}
+.timeline-key i.ct, .timeline-key i.t { width: .8rem; height: .8rem; border-radius: 3px; background: var(--team); }
+.timeline-key i.elim::before { content: "\00D7"; color: var(--ink); font-weight: 700; }
+.timeline-key i.bomb { border-radius: 50%; background: var(--accent); }
+.timeline-key i.defuse { border-radius: 50%; border: 2px solid var(--ink); }
+.timeline-key i.time { height: 2px; width: .6rem; background: var(--ink); }
+
+/* ── Pager ──────────────────────────────────────────────────────────────────
+   <nav class="pager"><a href="?page=0">Newer</a><a href="?page=2">Older</a></nav> */
+.pager { display: flex; gap: .6rem; justify-content: flex-end; margin: .9rem 0; }
+.pager a, .pager span {
+  padding: .34rem .7rem; font-size: .84rem; font-weight: 600; border-radius: 7px;
+  background: var(--panel-2); border: 1px solid var(--line-2); color: var(--ink);
+}
+.pager a:hover { border-color: var(--dim); text-decoration: none; }
+.pager span { color: var(--dim-2); border-color: var(--line); background: transparent; }
+
+/* ── Status dot ─────────────────────────────────────────────────────────────
+   <span class="state live">live or abandoned</span>   killbeat's .state */
+.state {
+  display: inline-flex; align-items: center; gap: .4rem; font-size: .82rem; color: var(--dim);
+}
+.state::before {
+  content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--dim-2); flex: 0 0 auto;
+}
+.state.live::before { background: var(--accent); }
+
+/* ── Empty, notice, not found ───────────────────────────────────────────────
+   <div class="empty"><h3>No matches recorded yet</h3><p>…</p></div>
+   <p class="notice">…</p>   <section class="not-found"><p class="code">404</p><h1>…</h1><p>…</p></section> */
+.empty {
+  border: 1px dashed var(--line-2); border-radius: var(--radius);
+  padding: 1.6rem 1.2rem; text-align: center; color: var(--dim);
+  background: rgba(255,255,255,.012); margin: 0 0 1.2rem;
+}
+.empty h3 { margin: 0 0 .4rem; color: var(--ink); font-size: 1rem; }
+.empty p { margin: .3rem auto; max-width: 34rem; font-size: .9rem; }
+.notice {
+  margin: 0 0 1.2rem; padding: .6rem .9rem; font-size: .9rem;
+  border: 1px solid var(--line-2); border-left: 3px solid var(--accent);
+  border-radius: var(--radius); background: var(--panel);
+}
+.not-found { text-align: center; padding: 3.2rem 1rem; }
+.not-found .code {
+  margin: 0; font-size: clamp(3.4rem, 12vw, 6rem); font-weight: 800; line-height: 1;
+  letter-spacing: -.03em; color: var(--accent);
+  text-shadow: 0 0 24px rgba(225,16,27,.35);
+}
+.not-found h1 { margin: .9rem 0 .35rem; }
+.not-found p { color: var(--dim); margin: .35rem 0; }
+
+/* ── Narrow ─────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  header.site { padding: .7rem .9rem; gap: .6rem; }
+  main { padding: 1.1rem .9rem 3rem; }
+  nav.topbar a { padding: .35rem .5rem; font-size: .8rem; }
+  th, td { padding: .4rem .45rem; }
+  .scoreline { gap: .6rem; padding: .9rem .7rem; }
+  /* Name over score on both sides; the markup mirrors them, so the flex direction does too. */
+  .scoreline .side { flex-direction: column; gap: .2rem; align-items: center; text-align: center; }
+  .scoreline .side:first-child { text-align: center; }
+  .scoreline .side:last-child { flex-direction: column-reverse; }
+  .scoreline .team-name { max-width: 100%; font-size: .9rem; }
+  .scoreline .score { font-size: 2.1rem; }
+  .tile { flex-basis: 6.5rem; min-width: 6.5rem; }
+  .tile strong { font-size: 1.3rem; }
+  .timeline li { width: 1.45rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}
