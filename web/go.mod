@@ -4,7 +4,9 @@ go 1.26.0
 
 require (
 	github.com/golang/geo v0.0.0-20261106073233-5e8d6967632a
+	github.com/klauspost/compress v1.20.5
 	github.com/markus-wa/demoinfocs-golang/v5 v5.3.0
+	github.com/pierrec/lz4/v4 v4.1.34
 	modernc.org/sqlite v1.64.0
 )
 

@@ -7,3 +7,7 @@ __pycache__/
 .venv/
 bot/config.toml
 *.sqlite3
+
+# visibility build output and inputs
+*.mesh
+*.dem

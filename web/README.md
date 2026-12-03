@@ -1,55 +1,70 @@
-# The stats site
+# The stats site and the demo parser
 
-Match history, per-player totals and the demo files, served from the plugin's own `gpp.db`. It is a
-reader: it opens the database read-only, creates nothing, migrates nothing and has no forms, no admin
-and no login. Everything that runs a pug is the plugin's job and stays there.
+Match history, player profiles and the demo files, read from the plugin's own `gpp.db`, plus what the
+demos say that the plugin cannot count: aim, duels, utility, per-gun numbers and the round-by-round
+story. One Go module, two programs:
 
-    web/Gpp.Web/StatsQueries.cs   every read, as SQL - compiled into Gpp.Tests as well, so the pairing
-                                  with StatsStore is tested against a database StatsStore wrote
-    web/Gpp.Web/Pages.cs          the HTML, server-rendered; player names go through HtmlEncode
-    web/Gpp.Web/Program.cs        the routes, the settings and the demo directory
+    cmd/gpp-web            the site: reads gpp.db and the parser's database, writes nothing
+    cmd/gpp-demostats      the parser: demos in, its own SQLite database out
+    internal/gppdb         every read of gpp.db; its tests build the schema from StatsStore.cs
+    internal/demostats     demo -> Timeline (parse.go, the only file that knows demoinfocs) -> stats
+    internal/statsdb       the parser's database: schema, write, and the site's reads
+    internal/site          routes, the generic stat table, templates
+    internal/visibility    map-mesh line of sight; see below
+    assets/site.css        the one stylesheet, embedded in gpp-web
 
-Pages: `/` match history (25 a page), `/match/{id}` one scoreboard, `/players` everyone by matches
-played, `/player/{steamid64}` one player's totals and their matches, `/demos` the demo files,
-`/healthz` which reads one row and answers 503 if it cannot.
+Pages: `/` matches, `/match/{id}` with tabs Overview, Aim, Duels & utility, Guns and Rounds,
+`/match/{id}/player/{steamid64}` one player's match, `/players`, `/player/{steamid64}` with tabs
+Overview, Aim, Guns and Matches, `/demos`, `/healthz`. Every stat column carries its definition as a
+tooltip, and the Aim, Duels and Guns tabs print them under the table: that copy lives in
+`internal/site/metrics.go` and changes with the stat.
 
-## Run it
+## Build and test
 
-    export PATH=$HOME/.local/share/toolchains/dotnet10:$PATH
-    dotnet build -c Release web/Gpp.Web/Gpp.Web.csproj
-    GPP_DB=/path/to/gpp.db GPP_DEMOS=/path/to/demos \
-      ASPNETCORE_URLS=http://127.0.0.1:5057 \
-      dotnet web/Gpp.Web/bin/Release/net10.0/Gpp.Web.dll
+    export PATH=$HOME/.local/share/toolchains/go1.27.4/bin:$PATH
+    cd web && go test ./...
+    CGO_ENABLED=0 go build -o gpp-web ./cmd/gpp-web
+    CGO_ENABLED=0 go build -o gpp-demostats ./cmd/gpp-demostats
 
-`GPP_DB` is required and is the plugin's database - on a server that is
-`addons/counterstrikesharp/plugins/Gpp/gpp.db`. `GPP_DEMOS` is optional; without it `/demos` says so.
+Both are static binaries (pure-Go SQLite), so building here and copying them to the VM is the deploy.
+`gpp-demostats show some.dem` prints one demo's table without touching a database.
 
-## Two things that will bite you
+## What a demo counts
 
-- **Point `GPP_DB` at the plugin's `stats_snapshot`, not at the live database.** Opening a WAL database
-  means creating its `-shm` sidecar in the database's own directory, and that is true of a read-only
-  connection too - SQLite keeps its reader bookkeeping in there. The service user has no write access to
-  the plugin directory, so pointed at the live file every page 500s on `SQLite Error 14: unable to open
-  database file` while the data behind it is perfectly fine. Granting that write bit is the wrong answer:
-  a reader of match history has no business holding one next to a live `Gpp.dll`. GPP's snapshot is a
-  `VACUUM INTO` copy taken the moment each write commits, in rollback-journal mode, so reading it asks
-  for nothing. It is as fresh as the last completed match, which is all these pages show.
-- **The database is opened `Mode=ReadOnly`, and that is load-bearing.** A bug here cannot damage a
-  night's stats. `immutable=1` would also open without write access and must not be used: it reads the
-  main database file alone, so every row still in a `-wal` file is silently missing - measured against
-  the live database, the last committed match disappears.
-- **Nothing in the database records a demo's filename**, so a match's demos are found by matching the
-  map and both team names against what is on disk, which is what `demo_name_format` puts there by
-  default. Change that format and the links go quiet rather than wrong. A `demo` column on
-  `gpp_matches`, written by the plugin, is what would make this exact.
+- **Only the match.** A GPP demo opens at the map load, so it holds the draft warmup, the knife round
+  (a real round with warmup off), the side choice and the ready warmup. The match is the non-warmup
+  rounds that end after the last `begin_new_match`, which GPP's go-live restart fires.
+- **The plugin's score is the check.** A demo whose live rounds do not add up to the match's score is
+  stored as `mismatch` with nothing else, and the match shows the plugin's own counts. Kills, assists
+  and headshots agree with `gpp_players` exactly on the matches checked; damage reads a little lower,
+  because over-damage on a killing blow is not counted.
+- **Players are read off the controller and pawn entities, not demoinfocs' Player objects**, which go
+  stale for a player who reconnects into another slot and hand their kills to someone else. An event's
+  `userid`, the spotted mask's bits and a controller's entity index minus one are all the same slot.
+- **Accuracy is the engine's own.** Every shot's `CMsgTEFireBullets` carries the direction it left in
+  (recoil included, spread not), its recoil index and its inaccuracy. A gun's floor is the lowest
+  inaccuracy seen standing still, kept per weapon in the `weapons` table; a shot within 1.25x of it was
+  not penalised. That is what clean shots and counter-strafing measure, with no movement-speed table.
+- **First sight is the engine's spotted flag**, the cheap first pass. Mesh line of sight, below, sees
+  enemies a median 250 ms sooner.
+
+## The demo database
+
+`gpp-demostats backfill` walks `GPP_DEMOS`, links each file to its match in `GPP_DB` and parses what is
+not already in `GPP_STATS` at the current `statsdb.Version`. A demo links by the `demo` column the
+plugin writes on `gpp_matches`; an older one links by its name (`demo_name_format`'s default) and the
+nearest `ended_at`. It takes a lock, so overlapping runs are harmless, and a run with nothing new does
+nothing. `-only FILE` does one file, `-reparse` ignores what is stored, `-dry` changes nothing.
+
+**Bump `statsdb.Version` when a stat's definition changes**: the next backfill re-parses every demo.
+A parse is about 20 s and 350 MB per match.
 
 ## Deploying it
 
-A systemd unit on the game VM, bound to localhost, reverse-proxied by whatever already holds the
-certificate. It reads GPP's snapshot, so it needs no access to the plugin directory at all - only to the
-snapshot directory, which it owns, and to the demo directory. Set `stats_snapshot` in `Gpp.json` to the
-same path and reload the plugin.
+Two units and a trigger on the game VM, as `gppweb`. The parser writes its own database in its own
+state directory; the site reads that and GPP's snapshot, and nothing else.
 
+    # /etc/systemd/system/gpp-web.service
     [Unit]
     Description=GPP stats site
     After=network-online.target
@@ -58,23 +73,82 @@ same path and reload the plugin.
     User=gppweb
     SupplementaryGroups=steam
     Environment=GPP_DB=/var/lib/gpp-web/gpp.db
+    Environment=GPP_STATS=/var/lib/gpp-demostats/stats.db
     Environment=GPP_DEMOS=/home/steam/cs2/game/csgo/gpp-demos
-    Environment=ASPNETCORE_URLS=http://127.0.0.1:5057
-    ExecStart=/usr/bin/dotnet /opt/gpp-web/Gpp.Web.dll
+    Environment=GPP_LISTEN=192.168.88.114:5057
+    ExecStart=/opt/gpp-web/gpp-web
     Restart=always
+    RestartSec=5
+    NoNewPrivileges=true
     ProtectSystem=strict
-    StateDirectory=gpp-web
-    ReadOnlyPaths=/home/steam/cs2
+    ProtectHome=read-only
     PrivateTmp=true
-
-`SupplementaryGroups=steam` is still what gets the demo files read; the snapshot needs nothing. GPP runs
-as `steam` and writes the snapshot, so the directory has to be writable by `steam` and readable by
-`gppweb` - `StateDirectory=gpp-web` creates it `gppweb:gppweb`, so it wants `chgrp steam` and `chmod
-g+w`, or simply `install -d -o steam -g gppweb -m 750 /var/lib/gpp-web`.
 
     [Install]
     WantedBy=multi-user.target
 
-The site holds no secret: no rcon password, no token, no write path. What it does expose is every
-player's SteamID64 and name, so put it behind the proxy you already trust rather than on the open
-internet by itself.
+    # /etc/systemd/system/gpp-demostats.service
+    [Unit]
+    Description=Parse new GPP demos into the stats site's database
+
+    [Service]
+    Type=oneshot
+    User=gppweb
+    SupplementaryGroups=steam
+    Environment=GPP_DB=/var/lib/gpp-web/gpp.db
+    Environment=GPP_STATS=/var/lib/gpp-demostats/stats.db
+    Environment=GPP_DEMOS=/home/steam/cs2/game/csgo/gpp-demos
+    ExecStart=/opt/gpp-web/gpp-demostats backfill
+    StateDirectory=gpp-demostats
+    Nice=19
+    CPUQuota=100%
+    IOSchedulingClass=idle
+    MemoryMax=1G
+    NoNewPrivileges=true
+    ProtectSystem=strict
+    ProtectHome=read-only
+    PrivateTmp=true
+
+    # /etc/systemd/system/gpp-demostats.path
+    [Path]
+    PathChanged=/home/steam/cs2/game/csgo/gpp-demos
+
+    [Install]
+    WantedBy=multi-user.target
+
+The parser shares the box with a live server, hence one core at the lowest priority: a pug that
+starts while the last one's demo is being read must not notice. The path unit starts it when GPP moves
+a finished demo into place; the backfill is idempotent, so a spurious trigger costs one directory list.
+
+- **Point `GPP_DB` at the plugin's `stats_snapshot`, not at the live database.** A read-only reader of a
+  WAL database still has to create its `-shm` beside it, and the reader has no business holding a write
+  bit next to a live `Gpp.dll`. The snapshot is a `VACUUM INTO` copy in rollback-journal mode, taken the
+  moment each write commits. It is replaced by a rename, which is why both programs open it per use
+  rather than holding a connection to the old file.
+- `GPP_STATS` and `GPP_DEMOS` are optional for the site: without them the match pages show the
+  plugin's own counts and say why.
+
+The site holds no secret and no write path. It does expose every player's SteamID64 and name, so it
+belongs behind the proxy you already trust, not on the open internet by itself.
+
+## Line of sight
+
+    internal/visibility           Load(mesh) and (*Mesh).Visible(from, to), a BVH over triangles
+    internal/visibility/extract   vpk, compiled resource, binary KV3 and Rubikon physics readers
+    cmd/gpp-mesh                  map vpk -> sight-blocking mesh
+    cmd/gpp-viscompare            mesh line of sight against the spotted flag over a demo
+
+    go run ./cmd/gpp-mesh -vpk /home/steam/cs2/game/csgo/maps/de_dust2.vpk -o de_dust2.mesh
+    go run ./cmd/gpp-viscompare -demo match.dem -mesh de_dust2.mesh
+
+The mesh file is awpy's `AWMH` layout, so awpy-data's published meshes load here too. Meshes and demos
+are build output, not source: never commit them.
+
+- **The mesh is the map's `world_physics` and nothing else.** Smokes, players and anything an entity
+  places (`func_brush`, props) are not in it, and a CS2 update that ships a new map vpk means a new mesh.
+  `gpp-mesh` drops clip brushes, sky, `passbullets`, glass and chain-link; grates and railings stay, so
+  they block sight that the game allows.
+- **Bit `n` of a pawn's `m_bSpottedByMask` is the player whose controller entity index is `n + 1`.**
+  The flag is set only while the spotter faces the target and is not flashed, rises a median 250 ms
+  after mesh line of sight, and was unset at the kill tick for a quarter of clean gun kills.
+  [SOURCE: measured with `gpp-viscompare` on a de_dust2 pug demo, CS2 1.42.0.1, 2026-12-03]
