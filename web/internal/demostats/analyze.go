@@ -22,6 +22,13 @@ func Analyze(t *Timeline, floors map[uint32]float64) *Result {
 	}
 
 	inLive := func(tick int) bool { return roundAt(live, tick) >= 0 }
+	botRound := map[int]bool{}
+	for _, tick := range t.BotTicks {
+		if i := roundAt(live, tick); i >= 0 {
+			botRound[i] = true
+		}
+	}
+	res.BotRounds = len(botRound)
 	analyzeAim(t, live, stats)
 	res.Floors = analyzeShots(t, inLive, stats, floors)
 

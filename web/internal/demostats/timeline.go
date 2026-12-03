@@ -118,6 +118,7 @@ type Timeline struct {
 	Rounds      []Round
 	MatchStarts []int // ticks of begin_new_match
 	WeaponNames map[uint32]string
+	BotTicks    []int // recorded ticks with a bot alive on a team
 }
 
 // Ms converts a tick count to milliseconds.

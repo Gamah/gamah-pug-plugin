@@ -149,6 +149,8 @@ func parseOne(db *sql.DB, path string, d statsdb.Demo, m gppdb.Match, floors map
 	// plugin scored. A mismatch stores nothing.
 	want := m.Score1 + m.Score2
 	switch {
+	case r.BotRounds > 0:
+		d.Status, d.Note = statsdb.StatusBots, fmt.Sprintf("bots played %d of %d live rounds", r.BotRounds, len(r.Rounds))
 	case len(r.Rounds) == 0:
 		d.Status, d.Note = statsdb.StatusStub, "no live rounds"
 	case m.Finished() && len(r.Rounds) != want:

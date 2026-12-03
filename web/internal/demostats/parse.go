@@ -37,6 +37,7 @@ type parser struct {
 	index  map[uint64]int // SteamID64 -> Players index
 	slots  [maxSlots]slot // by slot; player -1 for empty, a bot or a spectator-only controller
 	byPawn map[int]int    // pawn entity id -> Players index
+	bots   bool           // a bot is on a team and alive this frame
 	health map[int]int    // Players index -> health before the next hurt event
 }
 
@@ -105,6 +106,7 @@ func (ps *parser) scan() {
 	gs := ps.p.GameState()
 	ents := gs.Entities()
 	clear(ps.byPawn)
+	ps.bots = false
 	for s := 0; s < maxSlots; s++ {
 		ps.slots[s] = slot{player: -1}
 		c := ents[s+1]
@@ -112,7 +114,11 @@ func (ps *parser) scan() {
 			continue
 		}
 		steam := u64(c, "m_steamID")
-		if steam == 0 { // a bot
+		if steam == 0 { // a bot; SourceTV is one too, but it is never on a team
+			if teamSide(u64(c, "m_iTeamNum")) != SideNone {
+				pawn := gs.EntityByHandle(u64(c, "m_hPlayerPawn"))
+				ps.bots = ps.bots || u64(pawn, "m_iHealth") > 0
+			}
 			continue
 		}
 		i, ok := ps.index[steam]
@@ -152,6 +158,9 @@ func (ps *parser) frame() {
 	gs := ps.p.GameState()
 	if gs.IsWarmupPeriod() || gs.IsFreezetimePeriod() || paused(gs) {
 		return
+	}
+	if ps.bots {
+		ps.t.BotTicks = append(ps.t.BotTicks, ps.tick())
 	}
 	f := Frame{Tick: ps.tick(), Samples: make([]Sample, len(ps.t.Players))}
 	any := false

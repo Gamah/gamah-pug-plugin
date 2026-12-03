@@ -85,6 +85,7 @@ var statusText = map[string]string{
 	statsdb.StatusUnmatched: "no match found",
 	statsdb.StatusStub:      "empty recording",
 	statsdb.StatusError:     "would not parse",
+	statsdb.StatusBots:      "bot match, skipped",
 }
 
 func (s *Server) demos(w http.ResponseWriter, r *http.Request) {

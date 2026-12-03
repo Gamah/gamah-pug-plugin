@@ -97,6 +97,9 @@ type Result struct {
 	Players      []*PlayerStats
 	PlayerRounds []PlayerRound
 	WeaponNames  map[uint32]string
+	// Live rounds a bot played in. GPP writes no row for a bot and keeps count_bots off, so a real
+	// pug has none: any at all means a `!pug test` run, whose stats are not anybody's.
+	BotRounds int
 	// The lowest inaccuracy seen per weapon definition, merged with the floors passed in. See
 	// shots.go: the caller keeps these across demos.
 	Floors map[uint32]float64

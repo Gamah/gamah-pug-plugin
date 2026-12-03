@@ -18,7 +18,7 @@ import (
 
 // Version is the analysis version. A demo parsed by an older one is parsed again by the backfill,
 // so bump it whenever a stat's definition changes.
-const Version = 1
+const Version = 2
 
 // Demo statuses.
 const (
@@ -27,6 +27,7 @@ const (
 	StatusUnmatched = "unmatched" // no match in gpp.db fits this file
 	StatusStub      = "stub"      // no live rounds at all: a recording that captured nothing
 	StatusError     = "error"     // the demo would not parse
+	StatusBots      = "bots"      // bots played live rounds: a test run, not a pug; nothing stored
 )
 
 func schema() string {

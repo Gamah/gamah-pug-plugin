@@ -195,3 +195,11 @@ func TestLinkDemo(t *testing.T) {
 		}
 	}
 }
+
+func TestBotRoundsCountOnlyLiveRounds(t *testing.T) {
+	tl := &Timeline{TickRate: 64, Rounds: []Round{{Start: 0, End: 100}, {Start: 200, End: 300}, {Start: 400, End: 500}},
+		MatchStarts: []int{150}, BotTicks: []int{50, 250, 260}}
+	if r := Analyze(tl, nil); r.BotRounds != 1 || len(r.Rounds) != 2 {
+		t.Fatalf("bot rounds %d of %d", r.BotRounds, len(r.Rounds))
+	}
+}

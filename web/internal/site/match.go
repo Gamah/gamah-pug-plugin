@@ -154,6 +154,8 @@ func (d *matchData) notice(statsConfigured bool) string {
 		return "This match has no result, so there is no demo to read."
 	case d.demo == nil:
 		return "This match's demo has not been read yet, so only the server's own counts are shown."
+	case d.demo.Status == statsdb.StatusBots:
+		return "Bots played in this match, so it was a test run and its demo stats are not counted."
 	case d.demo.Status == statsdb.StatusMismatch:
 		return "The demo for this match did not agree with the recorded score (" + d.demo.Note + "), so its stats are not shown."
 	}
