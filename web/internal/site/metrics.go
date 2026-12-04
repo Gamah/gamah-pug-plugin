@@ -50,7 +50,7 @@ var cols = map[string]Col{
 
 	"snap": {Key: "snap", Label: "Snap", Title: "Snap time: from first seeing an enemy to the crosshair reaching their body, ms; not counted for a fight already under way", Better: -1,
 		Val: func(p *demostats.PlayerStats) (float64, bool) { return ratio(p.SnapMsSum, p.SnapN) }},
-	"ttd": {Key: "ttd", Label: "TTD", Title: "Time to damage: from first seeing an enemy to first damaging them, ms; not counted for a fight already under way", Better: -1,
+	"ttd": {Key: "ttd", Label: "TTD", Title: "Time to damage: from first seeing an enemy to first damaging them, ms, up to 2 s; not counted for a fight already under way", Better: -1,
 		Val: func(p *demostats.PlayerStats) (float64, bool) { return ratio(p.TTDMsSum, p.TTDN) }},
 	"xhair": {Key: "xhair", Label: "Crosshair", Title: "Crosshair placement: degrees off the enemy's head at the moment they were first seen; not counted for a fight already under way", Prec: 1, Better: -1,
 		Val: func(p *demostats.PlayerStats) (float64, bool) { return ratio(p.CrosshairDegSum, p.CrosshairN) }},

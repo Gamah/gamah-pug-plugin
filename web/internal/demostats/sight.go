@@ -12,7 +12,7 @@ import (
 // When a player could see an enemy. The engine's spotted flag is late for this: it rises a median
 // 250-350 ms after a clear line on the map mesh and only once the spotter already faces the enemy
 // [SOURCE: gpp-viscompare over 20 pug demos on 14 maps, CS2 1.42.0.1, 2026-12-04]. So with a mesh,
-// an enemy is seen when any body point has a clear line from the spotter's eyes, inside the
+// an enemy is seen when their chest or head has a clear line from the spotter's eyes, inside the
 // spotter's field of view, while the spotter is not flashed; the spotted flag counts too, because
 // the mesh keeps grates and railings that the game lets you see through. A sightline through a
 // smoke falls back to the spotted flag alone: the mesh has no smokes in it.
@@ -96,7 +96,7 @@ func (s *sight) seen(tick, a, v int, sa, sv *Sample) bool {
 	if smokedLine(sa.Eye, chest(sv), s.clouds(tick)) {
 		return false
 	}
-	for _, p := range bodyPoints(sa, sv) {
+	for _, p := range bodyPoints(sv) {
 		if s.mesh.Visible(vec(sa.Eye), vec(p)) {
 			return true
 		}
@@ -126,22 +126,11 @@ func chest(sv *Sample) r3.Vector {
 	return sv.Eye.Sub(r3.Vector{Z: height(sv) * 0.25})
 }
 
-// bodyPoints are the points of v that count as seeing them, most often visible first: chest, head,
-// pelvis, both shoulders, the top of the head, the feet.
-func bodyPoints(sa, sv *Sample) [7]r3.Vector {
-	h := height(sv)
-	org := sv.Eye.Sub(r3.Vector{Z: h})
-	d := sv.Eye.Sub(sa.Eye)
-	side := r3.Vector{X: -d.Y, Y: d.X}
-	if n := side.Norm(); n > 0 {
-		side = side.Mul(14 / n)
-	}
-	sh := org.Add(r3.Vector{Z: h * 0.85})
-	return [7]r3.Vector{
-		chest(sv), sv.Eye, org.Add(r3.Vector{Z: h * 0.5}),
-		sh.Add(side), sh.Sub(side), sv.Eye.Add(r3.Vector{Z: 8}), org.Add(r3.Vector{Z: 6}),
-	}
-}
+// bodyPoints are the points of v that count as seeing them: chest, then head. A shoulder, the feet
+// or the top of a head showing round a corner is not yet something to shoot at, and counting those
+// started a sighting about 100 ms before a reaction could [SOURCE: per-engagement breakdown on three
+// pug demos, 2026-12-04].
+func bodyPoints(sv *Sample) [2]r3.Vector { return [2]r3.Vector{chest(sv), sv.Eye} }
 
 // smokedLine: does the segment a-b pass through any cloud?
 func smokedLine(a, b r3.Vector, clouds []r3.Vector) bool {
@@ -167,10 +156,10 @@ func NewSighter(t *Timeline, mesh *visibility.Mesh) Sighter { return Sighter{new
 // Seen is the rule the stats use.
 func (x Sighter) Seen(tick, a, v int, sa, sv *Sample) bool { return x.s.seen(tick, a, v, sa, sv) }
 
-// Parts: any body point clear of the mesh, inside the field of view, a flashed, the line to the
+// Parts: chest or head clear of the mesh, inside the field of view, a flashed, the line to the
 // chest through a cloud. Seen is spotted || (los && fov && !flashed && !smoked).
 func (x Sighter) Parts(tick, a int, sa, sv *Sample) (los, fov, flashed, smoked bool) {
-	for _, p := range bodyPoints(sa, sv) {
+	for _, p := range bodyPoints(sv) {
 		if x.s.mesh.Visible(vec(sa.Eye), vec(p)) {
 			los = true
 			break

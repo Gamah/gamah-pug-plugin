@@ -50,12 +50,12 @@ backfill read meshes from `GPP_MESHES` when it is set; see Line of sight.
   (recoil included, spread not), its recoil index and its inaccuracy. A gun's floor is the lowest
   inaccuracy seen standing still, kept per weapon in the `weapons` table; a shot within 1.25x of it was
   not penalised. That is what clean shots and counter-strafing measure, with no movement-speed table.
-- **First sight is line of sight on the map's mesh** (`internal/demostats/sight.go`): any of seven
-  body points clear from the spotter's eyes, inside 45° of their yaw, not flashed. The spotted flag
+- **First sight is line of sight on the map's mesh** (`internal/demostats/sight.go`): the chest or
+  the head clear from the spotter's eyes, inside 45° of their yaw, not flashed. The spotted flag
   counts as well, and is all there is for a sightline through a smoke or a map with no mesh. Snap,
-  time to damage and crosshair placement are measured from that first sight, and left out of a fight
-  that was already under way: the attacker had hurt that enemy, or fired within 10° of them, in the
-  500 ms before.
+  time to damage and crosshair placement are measured from that first sight, snap and time to damage
+  only up to 2 s, and are left out of a fight that was already under way: the attacker had hurt that
+  enemy, or fired within 10° of them, in the 500 ms before.
 
 ## The demo database
 

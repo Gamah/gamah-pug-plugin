@@ -15,13 +15,13 @@ func wallAt(x float32) *visibility.Mesh {
 	return visibility.New([][3][3]float32{{a, b, c}, {a, c, d}})
 }
 
-// duel: a (CT, at the origin) and b (T, 1000 units down +X) from tick 900 to 1100. The spotted flag
+// duel: a (CT, at the origin) and b (T, 1000 units down +X) from tick 950 to 1100. The spotted flag
 // rises at 1000 and a hurts b at 1032; tweak edits the timeline before it is analysed.
 func duel(yaw float64, tweak func(*Timeline)) *Timeline {
 	tl := &Timeline{TickRate: 64, Players: []Player{{0, 1, "a"}, {1, 2, "b"}},
-		Rounds: []Round{{Start: 900, End: 3000}}}
+		Rounds: []Round{{Start: 950, End: 3000}}}
 	rifle := Weapon{Def: 7, Class: ClassRifle}
-	for tick := 900; tick <= 1100; tick++ {
+	for tick := 950; tick <= 1100; tick++ {
 		spotted := uint64(0)
 		if tick >= 1000 {
 			spotted = 1
@@ -53,7 +53,7 @@ func ttdOf(t *testing.T, tl *Timeline, mesh *visibility.Mesh) (float64, *PlayerS
 }
 
 func TestSightStartsAtMeshLineOfSight(t *testing.T) {
-	fromMesh := float64(1032-900) * 1000 / 64
+	fromMesh := float64(1032-950) * 1000 / 64
 	fromFlag := float64(1032-1000) * 1000 / 64
 	cases := []struct {
 		name  string
@@ -70,7 +70,7 @@ func TestSightStartsAtMeshLineOfSight(t *testing.T) {
 			tl.Smokes = []Smoke{{Start: 800, End: 5000, Pos: r3.Vector{X: 500}}}
 		}, fromFlag},
 		{"smoke gone: the mesh", 0, wallAt(5000), func(tl *Timeline) {
-			tl.Smokes = []Smoke{{Start: 100, End: 899, Pos: r3.Vector{X: 500}}}
+			tl.Smokes = []Smoke{{Start: 100, End: 949, Pos: r3.Vector{X: 500}}}
 		}, fromMesh},
 		{"flashed: the flag", 0, wallAt(5000), func(tl *Timeline) {
 			tl.Flashes = []Flash{{Tick: 890, Attacker: 1, Victim: 0, Seconds: 3}} // to tick 1082
@@ -112,5 +112,22 @@ func TestFightUnderwayIsNoReaction(t *testing.T) {
 		if p.TrackTicks == 0 {
 			t.Errorf("%s: tracking dropped", c.name)
 		}
+	}
+}
+
+func TestTTDOverTwoSecondsIsNotAReaction(t *testing.T) {
+	tl := duel(0, func(tl *Timeline) {
+		for i := range tl.Frames {
+			tl.Frames[i].Samples[1].SpottedBy = 1 // seen from tick 950
+		}
+		tl.Hurts[0].Tick = 950 + tl.Ticks(2100)
+		for tick := 1101; tick <= tl.Hurts[0].Tick; tick++ {
+			f := tl.Frames[len(tl.Frames)-1]
+			f.Tick = tick
+			tl.Frames = append(tl.Frames, Frame{Tick: tick, Samples: append([]Sample(nil), f.Samples...)})
+		}
+	})
+	if got, p := ttdOf(t, tl, nil); got >= 0 || p.Engagements != 1 {
+		t.Fatalf("ttd %.1f, engagements %d", got, p.Engagements)
 	}
 }

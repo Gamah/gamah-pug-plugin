@@ -18,6 +18,7 @@ import (
 const (
 	sightGapMs        = 500
 	snapLimitMs       = 2000 // a crosshair that takes longer than this to arrive was not snapping
+	ttdLimitMs        = 2000 // damage later than this came from holding an angle, not reacting
 	placementLimitDeg = 90   // an enemy first seen further off-axis than this was off screen
 	prefireDeg        = 10   // a shot this close to the enemy's chest was fired at them
 )
@@ -91,7 +92,7 @@ func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats, mesh *visibilit
 				s.SnapMsSum += t.Ms(e.firstOn - e.start)
 				s.SnapN++
 			}
-			if hurt > 0 {
+			if hurt > 0 && t.Ms(hurt-e.start) <= ttdLimitMs {
 				s.TTDMsSum += t.Ms(hurt - e.start)
 				s.TTDN++
 			}
