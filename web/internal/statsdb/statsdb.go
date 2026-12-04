@@ -18,7 +18,7 @@ import (
 
 // Version is the analysis version. A demo parsed by an older one is parsed again by the backfill,
 // so bump it whenever a stat's definition changes.
-const Version = 2
+const Version = 3
 
 // Demo statuses.
 const (

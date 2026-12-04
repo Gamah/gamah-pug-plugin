@@ -39,6 +39,7 @@ type parser struct {
 	byPawn map[int]int    // pawn entity id -> Players index
 	bots   bool           // a bot is on a team and alive this frame
 	health map[int]int    // Players index -> health before the next hurt event
+	smokes map[int]int    // grenade entity id -> open Timeline.Smokes index
 }
 
 // Parse reads a demo into a Timeline. It records every round, warmup and knife included; picking
@@ -50,6 +51,7 @@ func Parse(r io.Reader) (*Timeline, error) {
 		index:  map[uint64]int{},
 		byPawn: map[int]int{},
 		health: map[int]int{},
+		smokes: map[int]int{},
 	}
 	defer ps.p.Close()
 	ps.register()
@@ -71,12 +73,14 @@ func (ps *parser) register() {
 	p.RegisterEventHandler(func(events.MatchStart) { t.MatchStarts = append(t.MatchStarts, ps.tick()) })
 	p.RegisterEventHandler(func(events.RoundStart) {
 		clear(ps.health)
+		ps.endSmokes()
 		t.Rounds = append(t.Rounds, Round{Start: ps.tick(), Warmup: p.GameState().IsWarmupPeriod()})
 	})
 	p.RegisterEventHandler(func(e events.RoundEnd) {
 		if len(t.Rounds) == 0 || t.Rounds[len(t.Rounds)-1].End != 0 {
 			return
 		}
+		ps.endSmokes()
 		r := &t.Rounds[len(t.Rounds)-1]
 		r.End = ps.tick()
 		r.Warmup = r.Warmup || p.GameState().IsWarmupPeriod()
@@ -84,6 +88,16 @@ func (ps *parser) register() {
 		r.EndKind = endKind(e.Reason)
 	})
 	p.RegisterEventHandler(func(events.FrameDone) { ps.frame() })
+	p.RegisterEventHandler(func(e events.SmokeStart) {
+		ps.smokes[e.GrenadeEntityID] = len(t.Smokes)
+		t.Smokes = append(t.Smokes, Smoke{Start: ps.tick(), Pos: e.Position})
+	})
+	p.RegisterEventHandler(func(e events.SmokeExpired) {
+		if i, ok := ps.smokes[e.GrenadeEntityID]; ok {
+			t.Smokes[i].End = ps.tick()
+			delete(ps.smokes, e.GrenadeEntityID)
+		}
+	})
 	p.RegisterEventHandler(func(e events.GenericGameEvent) {
 		switch e.Name {
 		case "player_death":
@@ -99,6 +113,14 @@ func (ps *parser) register() {
 		}
 	})
 	p.RegisterNetMessageHandler(func(m *msg.CMsgTEFireBullets) { ps.shot(m) })
+}
+
+// endSmokes closes every cloud still up: a round's end clears the map.
+func (ps *parser) endSmokes() {
+	for id, i := range ps.smokes {
+		ps.t.Smokes[i].End = ps.tick()
+		delete(ps.smokes, id)
+	}
 }
 
 // scan refreshes the slot table from the controllers.
@@ -172,7 +194,8 @@ func (ps *parser) frame() {
 		if s.Side == SideNone {
 			continue
 		}
-		s.Eye = sl.pawn.Position().Add(r3.Vector{X: f64(sl.pawn, "m_vecX"), Y: f64(sl.pawn, "m_vecY"), Z: f64(sl.pawn, "m_vecZ")})
+		s.Origin = sl.pawn.Position()
+		s.Eye = s.Origin.Add(r3.Vector{X: f64(sl.pawn, "m_vecX"), Y: f64(sl.pawn, "m_vecY"), Z: f64(sl.pawn, "m_vecZ")})
 		if v, ok := sl.pawn.PropertyValue("m_angEyeAngles"); ok && v.Any != nil {
 			a := v.R3Vec()
 			s.Pitch, s.Yaw = a.X, a.Y
@@ -248,7 +271,8 @@ func (ps *parser) death(d map[string]*msg.CMsgSource1LegacyGameEventKeyT) {
 	}
 	k := Kill{Tick: ps.tick(), Killer: ps.bySlot(d["attacker"]), Victim: v, Assister: ps.bySlot(d["assister"]),
 		FlashAssist: d["assistedflash"].GetValBool(), Headshot: d["headshot"].GetValBool(),
-		Weapon: ps.weaponByName(d["weapon"].GetValString())}
+		Weapon: ps.weaponByName(d["weapon"].GetValString()), Penetrated: evInt(d["penetrated"]),
+		ThroughSmoke: d["thrusmoke"].GetValBool()}
 	if k.Killer == v {
 		k.Killer = -1
 	}

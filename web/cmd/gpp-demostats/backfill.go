@@ -22,10 +22,12 @@ const stubBytes = 1 << 20
 
 type config struct {
 	gppDB, demos, stats string
+	meshes              string // optional
 }
 
 func configFromEnv() (config, error) {
-	c := config{gppDB: os.Getenv("GPP_DB"), demos: os.Getenv("GPP_DEMOS"), stats: os.Getenv("GPP_STATS")}
+	c := config{gppDB: os.Getenv("GPP_DB"), demos: os.Getenv("GPP_DEMOS"), stats: os.Getenv("GPP_STATS"),
+		meshes: os.Getenv("GPP_MESHES")}
 	if c.gppDB == "" || c.demos == "" || c.stats == "" {
 		return c, fmt.Errorf("GPP_DB, GPP_DEMOS and GPP_STATS must all be set")
 	}
@@ -76,6 +78,7 @@ func backfill(cfg config, only string, reparse, dry bool) error {
 		return err
 	}
 
+	ms := &meshes{dir: cfg.meshes}
 	entries, err := os.ReadDir(cfg.demos)
 	if err != nil {
 		return err
@@ -120,7 +123,7 @@ func backfill(cfg config, only string, reparse, dry bool) error {
 		if dry {
 			continue
 		}
-		if err := parseOne(sdb, filepath.Join(cfg.demos, name), d, m, floors); err != nil {
+		if err := parseOne(sdb, filepath.Join(cfg.demos, name), d, m, floors, ms); err != nil {
 			return err
 		}
 	}
@@ -129,7 +132,7 @@ func backfill(cfg config, only string, reparse, dry bool) error {
 
 // parseOne parses one demo and stores it, or records why it was not stored. Only a database error
 // is returned; a demo that will not parse is a status, so one bad file does not stop the backfill.
-func parseOne(db *sql.DB, path string, d statsdb.Demo, m gppdb.Match, floors map[uint32]float64) error {
+func parseOne(db *sql.DB, path string, d statsdb.Demo, m gppdb.Match, floors map[uint32]float64, ms *meshes) error {
 	start := time.Now()
 	f, err := os.Open(path)
 	if err != nil {
@@ -142,7 +145,7 @@ func parseOne(db *sql.DB, path string, d statsdb.Demo, m gppdb.Match, floors map
 		log.Printf("  %v", err)
 		return statsdb.RecordStatus(db, d)
 	}
-	r := demostats.Analyze(t, floors)
+	r := demostats.Analyze(t, floors, ms.get(t.Map))
 	d.Map, d.Rounds = r.Map, len(r.Rounds)
 
 	// The check that keeps wrong stats off the site: the match the demo found must be the match the

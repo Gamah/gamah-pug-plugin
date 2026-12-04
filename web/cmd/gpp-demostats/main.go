@@ -6,6 +6,9 @@
 // backfill walks GPP_DEMOS, links each demo to its match in GPP_DB, and parses whatever is not
 // already in GPP_STATS at the current analysis version. It is idempotent and safe to run after every
 // match: a second run that finds nothing new does nothing.
+//
+// GPP_MESHES, optional for both, is a directory of <map>.mesh files from gpp-mesh. A map with one
+// has its sightings from line of sight on the mesh; one without falls back to the spotted flag.
 package main
 
 import (
@@ -47,7 +50,7 @@ func main() {
 		if err != nil {
 			fail(err)
 		}
-		show(os.Stdout, demostats.Analyze(t, nil))
+		show(os.Stdout, demostats.Analyze(t, nil, (&meshes{dir: os.Getenv("GPP_MESHES")}).get(t.Map)))
 	default:
 		usage()
 	}

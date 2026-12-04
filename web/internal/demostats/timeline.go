@@ -29,9 +29,10 @@ type Sample struct {
 	Alive  bool
 	Side   Side
 	Eye    r3.Vector
-	Pitch  float64 // degrees, Source convention: positive looks down
-	Yaw    float64 // degrees
-	Weapon Weapon  // the active weapon
+	Origin r3.Vector // the feet
+	Pitch  float64   // degrees, Source convention: positive looks down
+	Yaw    float64   // degrees
+	Weapon Weapon    // the active weapon
 	// Bit i set: Players[i] has this player spotted, by the engine's own spotted state.
 	SpottedBy uint64
 }
@@ -67,13 +68,21 @@ type Hurt struct {
 
 // Kill is one death.
 type Kill struct {
-	Tick        int
-	Killer      int // -1 for the world or a suicide by fall
-	Victim      int
-	Assister    int // -1 for none
-	FlashAssist bool
-	Headshot    bool
-	Weapon      Weapon
+	Tick         int
+	Killer       int // -1 for the world or a suicide by fall
+	Victim       int
+	Assister     int // -1 for none
+	FlashAssist  bool
+	Headshot     bool
+	Weapon       Weapon
+	Penetrated   int  // surfaces the killing bullet went through
+	ThroughSmoke bool // the engine's own call: the killing bullet crossed a smoke
+}
+
+// Smoke is one smoke grenade's cloud, from when it bloomed to when it faded.
+type Smoke struct {
+	Start, End int // End 0: still up when the demo ended
+	Pos        r3.Vector
 }
 
 // Flash is one player blinded by another's flashbang.
@@ -115,6 +124,7 @@ type Timeline struct {
 	Hurts       []Hurt
 	Kills       []Kill
 	Flashes     []Flash
+	Smokes      []Smoke
 	Rounds      []Round
 	MatchStarts []int // ticks of begin_new_match
 	WeaponNames map[uint32]string

@@ -27,7 +27,8 @@ tooltip, and the Aim, Duels and Guns tabs print them under the table: that copy 
     CGO_ENABLED=0 go build -o gpp-demostats ./cmd/gpp-demostats
 
 Both are static binaries (pure-Go SQLite), so building here and copying them to the VM is the deploy.
-`gpp-demostats show some.dem` prints one demo's table without touching a database.
+`gpp-demostats show some.dem` prints one demo's table without touching a database. Both it and the
+backfill read meshes from `GPP_MESHES` when it is set; see Line of sight.
 
 ## What a demo counts
 
@@ -49,8 +50,12 @@ Both are static binaries (pure-Go SQLite), so building here and copying them to 
   (recoil included, spread not), its recoil index and its inaccuracy. A gun's floor is the lowest
   inaccuracy seen standing still, kept per weapon in the `weapons` table; a shot within 1.25x of it was
   not penalised. That is what clean shots and counter-strafing measure, with no movement-speed table.
-- **First sight is the engine's spotted flag**, the cheap first pass. Mesh line of sight, below, sees
-  enemies a median 250 ms sooner.
+- **First sight is line of sight on the map's mesh** (`internal/demostats/sight.go`): any of seven
+  body points clear from the spotter's eyes, inside 45° of their yaw, not flashed. The spotted flag
+  counts as well, and is all there is for a sightline through a smoke or a map with no mesh. Snap,
+  time to damage and crosshair placement are measured from that first sight, and left out of a fight
+  that was already under way: the attacker had hurt that enemy, or fired within 10° of them, in the
+  500 ms before.
 
 ## The demo database
 
@@ -61,7 +66,8 @@ nearest `ended_at`. It takes a lock, so overlapping runs are harmless, and a run
 nothing. `-only FILE` does one file, `-reparse` ignores what is stored, `-dry` changes nothing.
 
 **Bump `statsdb.Version` when a stat's definition changes**: the next backfill re-parses every demo.
-A parse is about 20 s and 350 MB per match.
+A parse is about 20 s and 500 MB per match, or 50-60 s and 1.2 GB with a big map's mesh loaded unless
+`GOMEMLIMIT` holds the heap down: at 750MiB it peaks near 800 MB, at no cost in time.
 
 ## Deploying it
 
@@ -102,6 +108,8 @@ state directory; the site reads that and GPP's snapshot, and nothing else.
     Environment=GPP_DB=/var/lib/gpp-web/gpp.db
     Environment=GPP_STATS=/var/lib/gpp-demostats/stats.db
     Environment=GPP_DEMOS=/home/steam/cs2/game/csgo/gpp-demos
+    Environment=GPP_MESHES=/var/lib/gpp-demostats/meshes
+    Environment=GOMEMLIMIT=750MiB
     ExecStart=/opt/gpp-web/gpp-demostats backfill
     StateDirectory=gpp-demostats
     Nice=19
@@ -139,20 +147,31 @@ belongs behind the proxy you already trust, not on the open internet by itself.
 
     internal/visibility           Load(mesh) and (*Mesh).Visible(from, to), a BVH over triangles
     internal/visibility/extract   vpk, compiled resource, binary KV3 and Rubikon physics readers
-    cmd/gpp-mesh                  map vpk -> sight-blocking mesh
-    cmd/gpp-viscompare            mesh line of sight against the spotted flag over a demo
+    cmd/gpp-mesh                  map vpk or workshop item -> sight-blocking mesh
+    cmd/gpp-viscompare            the stats' sight rule against the spotted flag over a demo
+    build-meshes.sh               gpp-mesh over every map a server has
 
-    go run ./cmd/gpp-mesh -vpk /home/steam/cs2/game/csgo/maps/de_dust2.vpk -o de_dust2.mesh
-    go run ./cmd/gpp-viscompare -demo match.dem -mesh de_dust2.mesh
+    sh build-meshes.sh ./gpp-mesh /home/steam/cs2 /var/lib/gpp-demostats/meshes
+    gpp-viscompare -demo match.dem -mesh /var/lib/gpp-demostats/meshes/de_dust2.mesh
 
 The mesh file is awpy's `AWMH` layout, so awpy-data's published meshes load here too. Meshes and demos
-are build output, not source: never commit them.
+are build output, not source: never commit them. Map vpks are readable by `steam` and root, not
+`cs2`, so build them with sudo.
+
+- **A mesh is named for the map as the engine names it**, which is what demos carry and what the parser
+  looks up: `de_prob_mill`, `de_tuscan_d`, not the pool's name or the workshop id. A workshop item
+  wraps its map as a nested `maps/<map>.vpk`, sometimes split into `_dir.vpk` and numbered chunks;
+  `gpp-mesh` opens both and says which map it found.
+- **Check a new map before trusting it**: `gpp-viscompare` on one of its demos. On a sound mesh the
+  line is clear at the tick before 95-99% of clean gun kills, and "mesh-only" agreement is about 1%
+  of samples. A mesh-only share in the tens of percent means walls are missing - a surface the
+  filter drops that is not see-through on that map.
 
 - **The mesh is the map's `world_physics` and nothing else.** Smokes, players and anything an entity
   places (`func_brush`, props) are not in it, and a CS2 update that ships a new map vpk means a new mesh.
   `gpp-mesh` drops clip brushes, sky, `passbullets`, glass and chain-link; grates and railings stay, so
   they block sight that the game allows.
 - **Bit `n` of a pawn's `m_bSpottedByMask` is the player whose controller entity index is `n + 1`.**
-  The flag is set only while the spotter faces the target and is not flashed, rises a median 250 ms
+  The flag is set only while the spotter faces the target and is not flashed, rises a median 250-350 ms
   after mesh line of sight, and was unset at the kill tick for a quarter of clean gun kills.
-  [SOURCE: measured with `gpp-viscompare` on a de_dust2 pug demo, CS2 1.42.0.1, 2026-12-03]
+  [SOURCE: measured with `gpp-viscompare` on pug demos across 14 maps, CS2 1.42.0.1, 2026-12-04]

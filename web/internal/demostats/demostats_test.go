@@ -85,7 +85,7 @@ func TestRoundStatsOpeningTradeClutchKAST(t *testing.T) {
 		},
 		Hurts: []Hurt{{Tick: 199, Attacker: 0, Victim: 2, Damage: 100, Weapon: Weapon{Def: 7, Class: ClassRifle}}},
 	}
-	r := Analyze(tl, nil)
+	r := Analyze(tl, nil, nil)
 	by := map[uint64]*PlayerStats{}
 	for _, p := range r.Players {
 		by[p.SteamID] = p
@@ -132,7 +132,7 @@ func TestEngagementSnapTTDAndPlacement(t *testing.T) {
 		}})
 	}
 	tl.Hurts = []Hurt{{Tick: 1032, Attacker: 0, Victim: 1, Damage: 27, Weapon: rifle}}
-	r := Analyze(tl, nil)
+	r := Analyze(tl, nil, nil)
 	a := r.Players[0]
 	if a.SteamID != 1 {
 		a = r.Players[1]
@@ -165,7 +165,7 @@ func TestCleanShotsAndCounterStrafeUseTheWeaponFloor(t *testing.T) {
 		{Tick: 400, Weapon: rifle, Inacc: 0.007, Ground: true},           // stopped
 		{Tick: 600, Weapon: rifle, Inacc: 0.05, Ground: true, Recoil: 3}, // mid-spray: clean? no; not a first shot
 	}
-	r := Analyze(tl, nil)
+	r := Analyze(tl, nil, nil)
 	a := r.Players[0]
 	if a.Shots != 4 || a.CleanEligible != 4 || a.CleanShots != 2 || a.CSEligible != 3 || a.CSStopped != 2 {
 		t.Fatalf("%+v", a.Counts)
@@ -199,7 +199,7 @@ func TestLinkDemo(t *testing.T) {
 func TestBotRoundsCountOnlyLiveRounds(t *testing.T) {
 	tl := &Timeline{TickRate: 64, Rounds: []Round{{Start: 0, End: 100}, {Start: 200, End: 300}, {Start: 400, End: 500}},
 		MatchStarts: []int{150}, BotTicks: []int{50, 250, 260}}
-	if r := Analyze(tl, nil); r.BotRounds != 1 || len(r.Rounds) != 2 {
+	if r := Analyze(tl, nil, nil); r.BotRounds != 1 || len(r.Rounds) != 2 {
 		t.Fatalf("bot rounds %d of %d", r.BotRounds, len(r.Rounds))
 	}
 }

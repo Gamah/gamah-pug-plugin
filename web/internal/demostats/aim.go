@@ -1,15 +1,25 @@
 package demostats
 
-import "sort"
+import (
+	"sort"
 
-// Engagement rules. A sighting is the engine's spotted state turning on for an attacker/enemy pair;
-// it ends when the enemy has been out of sight for sightGapMs, or either of them dies. A sighting
-// is an engagement only if the attacker fired or did damage during it: an enemy glimpsed across the
-// map and ignored says nothing about aim.
+	"github.com/Gamah/gamah-pug-plugin/web/internal/visibility"
+)
+
+// Engagement rules. A sighting starts when an attacker can first see an enemy (sight.go); it ends
+// when the enemy has been out of sight for sightGapMs, or either of them dies. A sighting is an
+// engagement only if the attacker fired or did damage during it: an enemy glimpsed across the map
+// and ignored says nothing about aim.
+//
+// A fight already under way when the enemy came into sight - the attacker hurt them, or fired a
+// shot at them, in the sightGapMs before - is an engagement, and its tracking counts, but it is no
+// reaction: its snap, time to damage and placement are left out. Without that, a prefire or a spray
+// carried round a corner scores a time to damage of a few ticks.
 const (
 	sightGapMs        = 500
 	snapLimitMs       = 2000 // a crosshair that takes longer than this to arrive was not snapping
 	placementLimitDeg = 90   // an enemy first seen further off-axis than this was off screen
+	prefireDeg        = 10   // a shot this close to the enemy's chest was fired at them
 )
 
 type engagement struct {
@@ -18,16 +28,20 @@ type engagement struct {
 	start     int
 	lastSeen  int
 	placement float64 // degrees off the enemy at the start
+	underway  bool    // the fight had started before the sighting
 	firstOn   int     // tick the crosshair first reached the body; 0 for never
 	onTicks   int     // ticks on the body after firstOn, while the enemy was visible
 	visTicks  int     // visible ticks after firstOn
 }
 
-func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats) {
+func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats, mesh *visibility.Mesh) {
 	gap := t.Ticks(sightGapMs)
+	sg := newSight(t, mesh)
 	shotsBy := map[int][]int{}
-	for _, s := range t.Shots {
+	shotIdx := map[int][]int{} // player -> indices into t.Shots, in tick order
+	for i, s := range t.Shots {
 		shotsBy[s.Player] = append(shotsBy[s.Player], s.Tick)
+		shotIdx[s.Player] = append(shotIdx[s.Player], i)
 	}
 	firstHurt := func(a, v, from, to int) int {
 		for _, h := range t.Hurts {
@@ -42,6 +56,20 @@ func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats) {
 		i := sort.SearchInts(ticks, from)
 		return i < len(ticks) && ticks[i] <= to
 	}
+	// underway: before tick, had a already hurt v, or fired at them?
+	underway := func(a, v, tick int, sa, sv *Sample) bool {
+		if firstHurt(a, v, tick-gap, tick-1) > 0 {
+			return true
+		}
+		ticks, idx := shotsBy[a], shotIdx[a]
+		to := chest(sv).Sub(sa.Eye)
+		for i := sort.SearchInts(ticks, tick-gap); i < len(ticks) && ticks[i] <= tick; i++ {
+			if AngleDeg(t.Shots[idx[i]].Dir, to) <= prefireDeg {
+				return true
+			}
+		}
+		return false
+	}
 
 	finish := func(e *engagement) {
 		hurt := firstHurt(e.a, e.v, e.start, e.lastSeen+gap)
@@ -50,6 +78,11 @@ func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats) {
 		}
 		stats[e.a].add(e.weapon, func(s *Counts) {
 			s.Engagements++
+			s.TrackOn += e.onTicks
+			s.TrackTicks += e.visTicks
+			if e.underway {
+				return
+			}
 			if e.placement <= placementLimitDeg {
 				s.CrosshairDegSum += e.placement
 				s.CrosshairN++
@@ -62,8 +95,6 @@ func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats) {
 				s.TTDMsSum += t.Ms(hurt - e.start)
 				s.TTDN++
 			}
-			s.TrackOn += e.onTicks
-			s.TrackTicks += e.visTicks
 		})
 	}
 
@@ -71,8 +102,10 @@ func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats) {
 		open := map[[2]int]*engagement{}
 		for fi := sort.Search(len(t.Frames), func(i int) bool { return t.Frames[i].Tick >= r.Start }); fi < len(t.Frames) && t.Frames[fi].Tick <= r.End; fi++ {
 			f := &t.Frames[fi]
-			for a, sa := range f.Samples {
-				for v, sv := range f.Samples {
+			for a := range f.Samples {
+				sa := &f.Samples[a]
+				for v := range f.Samples {
+					sv := &f.Samples[v]
 					key := [2]int{a, v}
 					e := open[key]
 					both := sa.Alive && sv.Alive && sa.Side != SideNone && sv.Side != SideNone && sa.Side != sv.Side
@@ -83,7 +116,7 @@ func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats) {
 						}
 						continue
 					}
-					seen := sv.SpottedBy&(1<<uint(a)) != 0
+					seen := sg.seen(f.Tick, a, v, sa, sv)
 					if e != nil && !seen && f.Tick-e.lastSeen > gap {
 						finish(e)
 						delete(open, key)
@@ -94,7 +127,8 @@ func analyzeAim(t *Timeline, live []Round, stats []*PlayerStats) {
 					}
 					dir := ViewDir(sa.Pitch, sa.Yaw)
 					if e == nil {
-						e = &engagement{a: a, v: v, weapon: sa.Weapon, start: f.Tick, placement: AngleDeg(dir, sv.Eye.Sub(sa.Eye))}
+						e = &engagement{a: a, v: v, weapon: sa.Weapon, start: f.Tick, placement: AngleDeg(dir, sv.Eye.Sub(sa.Eye)),
+							underway: underway(a, v, f.Tick, sa, sv)}
 						open[key] = e
 					}
 					e.lastSeen = f.Tick

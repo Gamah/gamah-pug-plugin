@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -49,20 +50,75 @@ type Result struct {
 	Skipped map[string]int // shapes not triangulated: spheres, capsules
 }
 
-// FromVPK reads maps/<map>/world_physics.vmdl_c out of a map vpk.
-func FromVPK(vpkPath, mapName string, f Filter) (*Result, error) {
+// FromVPK reads maps/<map>/world_physics.vmdl_c out of a map vpk, or out of a workshop item, which
+// carries its map as a nested maps/<map>.vpk. mapName may be empty for a workshop item, which then
+// names the map itself; the name it used is returned, and it is the name the engine and its demos
+// give the map, which need not be the item's or the pool's.
+func FromVPK(vpkPath, mapName string, f Filter) (*Result, string, error) {
 	v, err := OpenVPK(vpkPath)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer v.Close()
-	name := path.Join("maps", mapName, "world_physics.vmdl_c")
-	res, err := v.ReadFile(name)
-	if err != nil {
-		return nil, err
+	direct := mapName
+	if direct == "" { // an official map's vpk is named for the map
+		direct = strings.TrimSuffix(path.Base(filepath.ToSlash(vpkPath)), ".vpk")
 	}
-	return FromResource(res, f)
+	if res, err := v.ReadFile(physPath(direct)); err == nil {
+		r, err := FromResource(res, f)
+		return r, direct, err
+	}
+	type cand struct {
+		name string
+		res  []byte
+	}
+	var found []cand
+	for _, n := range v.Names() {
+		dir, file := path.Split(n)
+		name, ok := strings.CutSuffix(file, ".vpk")
+		if dir != "maps/" || !ok || (mapName != "" && name != mapName) {
+			continue
+		}
+		inner, err := v.ReadFile(n)
+		if err != nil {
+			return nil, "", err
+		}
+		iv, err := OpenVPKBytes(inner)
+		if err != nil {
+			return nil, "", fmt.Errorf("%s: %w", n, err)
+		}
+		res, err := iv.ReadFile(physPath(name))
+		if err != nil {
+			continue // a skybox prefab: no world physics of its own
+		}
+		// An item can also carry the map's physics loose, beside the nested vpk, and the two copies
+		// can differ: Agency's nested copy calls its walls glass, its loose copy does not, and with
+		// glass dropped only the loose copy agrees with its demos. So the loose copy wins.
+		// [SOURCE: gpp-viscompare on a pug demo, workshop item 3339983232, 2026-12-04]
+		if loose, err := v.ReadFile(physPath(name)); err == nil {
+			res = loose
+		}
+		found = append(found, cand{name, res})
+	}
+	switch len(found) {
+	case 0:
+		if mapName == "" {
+			return nil, "", fmt.Errorf("%s: no map with world physics in it", vpkPath)
+		}
+		return nil, "", fmt.Errorf("%s: %s not found", vpkPath, physPath(mapName))
+	case 1:
+		r, err := FromResource(found[0].res, f)
+		return r, found[0].name, err
+	}
+	names := make([]string, len(found))
+	for i, c := range found {
+		names[i] = c.name
+	}
+	sort.Strings(names)
+	return nil, "", fmt.Errorf("%s: several maps (%s); pick one with -map", vpkPath, strings.Join(names, ", "))
 }
+
+func physPath(mapName string) string { return path.Join("maps", mapName, "world_physics.vmdl_c") }
 
 // FromResource reads a compiled model's embedded physics (its PHYS block).
 //

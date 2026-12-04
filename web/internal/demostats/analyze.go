@@ -1,13 +1,18 @@
 package demostats
 
-import "sort"
+import (
+	"sort"
+
+	"github.com/Gamah/gamah-pug-plugin/web/internal/visibility"
+)
 
 // The window in which a death counts as traded, and a kill as a trade.
 const tradeWindowMs = 5000
 
 // Analyze computes every stat over the live rounds of a timeline. floors are the per-weapon
-// inaccuracy floors known from earlier demos, and may be nil.
-func Analyze(t *Timeline, floors map[uint32]float64) *Result {
+// inaccuracy floors known from earlier demos, and may be nil. mesh is the map's line-of-sight mesh,
+// and may be nil: sightings then come from the engine's spotted flag alone.
+func Analyze(t *Timeline, floors map[uint32]float64, mesh *visibility.Mesh) *Result {
 	live := LiveRounds(t.Rounds, t.MatchStarts)
 	res := &Result{Map: t.Map, TickRate: t.TickRate, WeaponNames: t.WeaponNames}
 
@@ -29,7 +34,7 @@ func Analyze(t *Timeline, floors map[uint32]float64) *Result {
 		}
 	}
 	res.BotRounds = len(botRound)
-	analyzeAim(t, live, stats)
+	analyzeAim(t, live, stats, mesh)
 	res.Floors = analyzeShots(t, inLive, stats, floors)
 
 	for _, s := range stats {
