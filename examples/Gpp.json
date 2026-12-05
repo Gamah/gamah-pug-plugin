@@ -128,6 +128,11 @@
       "name": "de_cpl_mill",
       "workshop_id": "3073499287",
       "display": "CPL Mill"
+    },
+    {
+      "name": "cs_crackhouse",
+      "workshop_id": "3192112951",
+      "display": "Crackhouse"
     }
   ]
 }
