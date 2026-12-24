@@ -286,7 +286,7 @@ public partial class Gpp : BasePlugin, IPluginConfig<GppConfig>
                 }
                 else
                 {
-                    RerollCaptains(command);
+                    AfterTick(() => RerollCaptains(command));
                 }
                 break;
             case "match":
@@ -356,8 +356,12 @@ public partial class Gpp : BasePlugin, IPluginConfig<GppConfig>
                     : "Bots off.");
                 break;
             case "preview":
-                if (arg == "stop") { StopPreview(); StopHud(); Reply(command, "Preview stopped."); }
-                else HudPreview();
+                if (arg == "stop")
+                {
+                    AfterTick(() => { StopPreview(); StopHud(); });
+                    Reply(command, "Preview stopped.");
+                }
+                else AfterTick(HudPreview);
                 break;
             case "sides":
                 // Where the two team boards sit. Derived from how wide the boards are; this is for
@@ -370,7 +374,7 @@ public partial class Gpp : BasePlugin, IPluginConfig<GppConfig>
                 Reply(command, SetOpeningBoards(arg));
                 break;
             case "ruler":
-                HudRulerProbe(arg, size);
+                AfterTick(() => HudRulerProbe(arg, size));
                 break;
             case "status":
             default:

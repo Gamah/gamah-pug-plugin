@@ -651,7 +651,8 @@ public partial class Gpp
             PrintAvailable(player);
             return;
         }
-        MakePick(player, command.ArgCount > 1 ? command.ArgByIndex(1).Trim() : "");
+        string arg = command.ArgCount > 1 ? command.ArgByIndex(1).Trim() : "";
+        AfterTick(() => { if (player.IsValid) MakePick(player, arg); });
     }
 
     // Shared by !draft <n|name> and the bare !<n>.
