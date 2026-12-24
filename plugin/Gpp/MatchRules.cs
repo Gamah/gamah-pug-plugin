@@ -159,6 +159,25 @@ internal static class MatchRules
             : $"{volunteers} UP FOR CAPTAIN - !captain TO JOIN";
     }
 
+    // Who captains after the last call. A captain who signed up stays; one who did not is replaced by a
+    // volunteer, in the order given. With one volunteer for two random captains, `secondGoes` says which.
+    public static (ulong One, ulong Two) LastCallCaptains(
+        ulong one, ulong two, IReadOnlyList<ulong> volunteers, bool secondGoes)
+    {
+        var spare = new Queue<ulong>(volunteers.Where(id => id != one && id != two));
+        bool replaceOne = !volunteers.Contains(one);
+        bool replaceTwo = !volunteers.Contains(two);
+        if (replaceOne && replaceTwo && spare.Count == 1)
+        {
+            if (secondGoes) replaceOne = false;
+            else replaceTwo = false;
+        }
+
+        if (replaceOne && spare.Count > 0) one = spare.Dequeue();
+        if (replaceTwo && spare.Count > 0) two = spare.Dequeue();
+        return (one, two);
+    }
+
     // mp_teamname_1/2 take the raw rest of the console line, so a team name is letters, digits and the one
     // underscore and nothing else - a quote or a semicolon in a player's name would otherwise be part of
     // the command.

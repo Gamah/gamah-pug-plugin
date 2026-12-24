@@ -22,7 +22,7 @@ public partial class Gpp
     // part of that: people carry on playing while they vote.
     private HookResult OnJoinTeam(CCSPlayerController? player, CommandInfo command)
     {
-        if (_phase is PugPhase.Idle or PugPhase.MapVote)
+        if (_phase is PugPhase.Idle or PugPhase.MapVote or PugPhase.LastCall)
         {
             return JoinLiveMatchNow(player, command);
         }
@@ -48,7 +48,7 @@ public partial class Gpp
             NumberPlayer(Id(player));
             TellIdlePrompt(player);
 
-            if (_phase is PugPhase.Idle or PugPhase.MapVote)
+            if (_phase is PugPhase.Idle or PugPhase.MapVote or PugPhase.LastCall)
             {
                 HoldMidMatchArrival(player);
                 return;
@@ -488,7 +488,7 @@ public partial class Gpp
         // it. Those watchers get two lines of centre-screen alert rather than boards.
         return _phase switch
         {
-            PugPhase.MapVote => true,
+            PugPhase.MapVote or PugPhase.LastCall => true,
             PugPhase.CaptainKnife => steamId == _captain1 || steamId == _captain2,
             PugPhase.Draft => true,
             _ => _team1.Contains(steamId) || _team2.Contains(steamId),

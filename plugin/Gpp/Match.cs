@@ -162,7 +162,12 @@ public partial class Gpp
     {
         if (_phase == PugPhase.Idle) return HookResult.Continue;
 
-        string what = _phase == PugPhase.MapVote ? "map vote" : "draft";
+        string what = _phase switch
+        {
+            PugPhase.MapVote => "map vote",
+            PugPhase.LastCall => "captain sign-up",
+            _ => "draft",
+        };
         if (player != null && player.IsValid)
         {
             player.PrintToChat(Prefix() + $"Not now - a {what} is running. An admin can !pug cancel.");

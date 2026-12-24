@@ -253,6 +253,23 @@ public class WorldLayoutTests
         Assert.Contains("STILL VOTING", board);
     }
 
+    [Theory]
+    [InlineData(0, false, false, "TAKE A RANDOM")]
+    [InlineData(3, true, false, "KEEP IT")]
+    [InlineData(18, true, true, "YOU'RE CAPTAIN")]
+    [InlineData(18, false, true, "YOU'RE IN")]
+    public void TheLastCallPanelFits(int spares, bool picked, bool signedUp, string ask)
+    {
+        string board = WorldLayout.LastCallPanel([("mmmmmmmmmmmmmmm", signedUp && picked), ("Ada", false)],
+            [.. Names.Take(spares)], picked, signedUp, 30, 0);
+
+        Show($"last call, {spares} spare", board);
+        AssertBoard(board);
+        Assert.Contains(ask, board);
+        Assert.Contains("30s", board);
+        Assert.Contains("RANDOM", board);
+    }
+
     // The voted panel as it was: the whole ballot fixed, only the names paging.
     [Theory]
     [InlineData(20)]

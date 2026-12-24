@@ -22,7 +22,7 @@ all of it, debug commands included.
 | `!pug draft` | admin | Draft only, on the map the server is already on |
 | `!pug captains` | admin | Reroll captains at random, before any pick is made |
 | `!pug captains <a> <b>` | admin | Pin exactly those two. `!pug captains humans` picks the two people on an otherwise botted server |
-| `!captain` / `.captain` | everyone | Put your hand up while the map vote is up, or during the window `!pug draft` opens. Again to take it down |
+| `!captain` / `.captain` | everyone | Put your hand up during the map vote, the last call after it, or the window `!pug draft` opens. Again to take it down |
 | `!pug match` | admin | Start the match on the drafted teams (only needed with `auto_start_match` off) |
 | `!pug endmatch` / `.endmatch` | admin | End the match that is running and go back to a held warmup |
 | `!pug stop` | admin | **Nuke everything.** Ends the match, clears bots, drops every phase, frees spectators and lands in a held warmup. Works from any state |
@@ -94,7 +94,7 @@ The pick command is `!draft`, not `!pick`.
 
 ## The night, end to end
 
-    !pug start -> everyone !vote, anyone !captain -> map changes -> draft starts ~10s after the map loads
+    !pug start -> everyone !vote, anyone !captain (-> last call if under two signed up) -> map changes -> draft starts ~10s after the map loads
       -> all to spectator -> two captains knife 1v1 for first pick -> captains !draft
       -> teams set, warmup held -> .ready
       -> knife round for sides -> .stay / .switch
@@ -132,6 +132,9 @@ load**. [`../examples/Gpp.json`](../examples/Gpp.json) is a filled-in one.
   it. `!pug start` carries the sign-up on the map vote instead, for `vote_seconds`. Either way the two
   captains are drawn from whoever put their hand up; fewer than two volunteers and the rest of the draw
   is at random. 0 turns it off; `!pug start force` skips it
+- `captain_last_call_seconds` (30) — when a map vote ends with fewer than two volunteers, how long the
+  random picks are shown before the map changes. `!captain` replaces one, unless they typed it too.
+  Ends early once both captains have. 0 skips it
 - `captain_knife` (true), `captain_knife_seconds` (60) — the captains' 1v1 for first pick. Off is a coin
   flip
 - `auto_start_match` (true) — start the match as soon as the draft ends. Off waits for `!pug match`

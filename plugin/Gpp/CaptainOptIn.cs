@@ -33,8 +33,8 @@ public partial class Gpp
 
     internal bool CaptainOptInOpen => _optInTimer != null;
 
-    // Either window: the standalone one, or a map vote carrying the pool.
-    internal bool CaptainPoolOpen => CaptainOptInOpen || _votePoolOpen;
+    // Any window: the standalone one, a map vote carrying the pool, or the last call after it.
+    internal bool CaptainPoolOpen => CaptainOptInOpen || _votePoolOpen || _phase == PugPhase.LastCall;
 
     internal int VolunteerCount() => _volunteers.Count(steamId => PlayerBySteamId(steamId) != null);
 
@@ -144,13 +144,19 @@ public partial class Gpp
             return;
         }
 
+        bool picked = _phase == PugPhase.LastCall && (Id(player) == _captain1 || Id(player) == _captain2);
         if (_volunteers.Remove(Id(player)))
         {
+            if (picked)
+            {
+                player.PrintToChat(Prefix() + "Hand down - you're only captain if nobody else signs up.");
+                return;
+            }
             player.PrintToChat(Prefix() + "Taken your hand down - you will not be captain.");
             return;
         }
 
         _volunteers.Add(Id(player));
-        player.PrintToChat(Prefix() + "You are up for captain.");
+        player.PrintToChat(Prefix() + (picked ? "You're staying captain." : "You are up for captain."));
     }
 }

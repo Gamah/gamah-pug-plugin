@@ -476,6 +476,8 @@ public partial class Gpp
         _captain1 = one;
         _captain2 = two;
         foreach (var steamId in new[] { one, two }) _names[steamId] = Name(steamId);
+        // Pinned captains count as signed up, so the last call keeps them and closes.
+        if (_phase == PugPhase.LastCall) _volunteers.UnionWith([one, two]);
 
         if (_phase == PugPhase.Draft)
         {

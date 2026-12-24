@@ -155,6 +155,23 @@ public partial class Gpp
         }
     }
 
+    private void WorldLastCallPanel()
+    {
+        _keepCentred = true;
+        var captains = new[] { _captain1, _captain2 }.Where(id => id != 0)
+            .Select(id => (Name(id), _volunteers.Contains(id))).ToList();
+        var spares = _volunteers
+            .Where(id => id != _captain1 && id != _captain2 && PlayerBySteamId(id) != null)
+            .Select(Name).ToList();
+
+        foreach (var player in HumanPlayers())
+        {
+            ulong id = Id(player);
+            WorldShow(player, WorldLayout.LastCallPanel(captains, spares, id == _captain1 || id == _captain2,
+                _volunteers.Contains(id), _lastCallSecondsLeft, _hudTicks));
+        }
+    }
+
     // --- waiting for the room to come back after the map change -------------------------------------
 
     private void WorldWaitPanel()

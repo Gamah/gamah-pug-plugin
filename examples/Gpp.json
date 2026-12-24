@@ -12,6 +12,7 @@
   "idle_reload_minutes": 30,
   "restart_warning_seconds": 30,
   "captain_opt_in_seconds": 90,
+  "captain_last_call_seconds": 30,
   "captain_knife": true,
   "captain_knife_seconds": 60,
   "force_spectate": true,

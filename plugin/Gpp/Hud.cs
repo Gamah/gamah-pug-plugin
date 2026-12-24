@@ -93,6 +93,7 @@ public partial class Gpp
             // with no idea what is being decided.
             case PugPhase.CaptainKnife: WorldHide(); KnifeAlert(); break;
             case PugPhase.MapVote: WorldVotePanel(); break;
+            case PugPhase.LastCall: WorldLastCallPanel(); break;
             case PugPhase.Draft: WorldDraftPanel(); break;
         }
     }

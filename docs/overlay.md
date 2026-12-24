@@ -5,7 +5,7 @@ per player, the middle one carrying whatever is being asked for and the two besi
 teams, or the rest of the map vote. Each player gets their own entities, filtered out of everybody else's `CheckTransmit`, so ten
 people do not read ten overlapping boards hanging in the same room.
 
-`!pug preview` plays every panel in order - ten of them, fifteen seconds each, numbers called out in
+`!pug preview` plays every panel in order - eleven of them, fifteen seconds each, numbers called out in
 chat - which is how to look at a change without running a pug.
 
 The **alert line** - `PrintToCenterAlert`, thirty characters, up to four of them - is the only thing

@@ -193,9 +193,6 @@ public partial class Gpp
 
         _votedMap = winner;
         var here = HumanPlayers();
-        _expectedBots = here.Count(player => player.IsBot);
-        _expectedRoster.Clear();
-        foreach (var player in here.Where(player => !player.IsBot)) _expectedRoster[Id(player)] = player.PlayerName;
         bool pool = _votePoolOpen;
         ResetVote();
         StopHud();
@@ -210,9 +207,10 @@ public partial class Gpp
         // other people being made captains. A volunteer who has left in the meantime is drawn over,
         // which is what the liveness check is for.
         int volunteers = 0;
+        List<ulong> standing = [];
         if (pool)
         {
-            var standing = Standing();
+            standing = Standing();
             _volunteers.Clear();
             volunteers = standing.Count;
             foreach (var steamId in standing)
@@ -237,10 +235,29 @@ public partial class Gpp
                 : volunteers == 1 ? " (one volunteer, the other drawn at random)"
                 : volunteers > 2 ? $" (drawn from {volunteers} volunteers)"
                 : "";
-            Announce($"Captains: {Colorize("{green}")}{Name(_captain1)}{Colorize("{default}")} and "
-                + $"{Colorize("{green}")}{Name(_captain2)}{Colorize("{default}")}{how} - "
-                + "they knife for first pick on the new map.");
+
+            // With only two people here there is nobody to take a random pick's place.
+            if (pool && volunteers < 2 && here.Count > 2 && Config.CaptainLastCallSeconds > 0)
+            {
+                StartLastCall(winner, standing);
+                return;
+            }
+            AnnounceCaptains(how);
         }
+        LeaveForMap(winner);
+    }
+
+    private void AnnounceCaptains(string how) =>
+        Announce($"Captains: {Colorize("{green}")}{Name(_captain1)}{Colorize("{default}")} and "
+            + $"{Colorize("{green}")}{Name(_captain2)}{Colorize("{default}")}{how} - "
+            + "they knife for first pick on the new map.");
+
+    private void LeaveForMap(MapEntry winner)
+    {
+        var here = HumanPlayers();
+        _expectedBots = here.Count(player => player.IsBot);
+        _expectedRoster.Clear();
+        foreach (var player in here.Where(player => !player.IsBot)) _expectedRoster[Id(player)] = player.PlayerName;
 
         bool alreadyOnIt = !winner.IsWorkshop &&
                            Server.MapName.Equals(winner.Name, StringComparison.OrdinalIgnoreCase);

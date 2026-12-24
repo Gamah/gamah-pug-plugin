@@ -190,6 +190,10 @@ public class GppConfig : BasePluginConfig
     // captains are drawn at random; !pug start force skips it either way.
     [JsonPropertyName("captain_opt_in_seconds")] public int CaptainOptInSeconds { get; set; } = 90;
 
+    // After a map vote with fewer than two volunteers, how long the random picks are shown and can still
+    // be replaced by !captain. 0 skips it.
+    [JsonPropertyName("captain_last_call_seconds")] public int CaptainLastCallSeconds { get; set; } = 30;
+
     // Captains knife 1v1 for first pick before the draft. Off: first pick goes to a coin flip.
     [JsonPropertyName("captain_knife")] public bool CaptainKnife { get; set; } = true;
 

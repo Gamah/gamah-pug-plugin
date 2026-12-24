@@ -419,6 +419,26 @@ internal static class WorldLayout
         ], null, ticks);
     }
 
+    // `picked` and `signedUp` are about the viewer. The ask comes before the names so that it survives the
+    // four lines a player with no pawn gets.
+    internal static string LastCallPanel(List<(string Name, bool SignedUp)> captains, List<string> spares,
+        bool picked, bool signedUp, int seconds, int ticks) =>
+        MainPanel("LAST CALL FOR CAPTAINS",
+        [
+            Section.Of((picked, signedUp) switch
+            {
+                (true, false) => "YOU GOT PICKED - !captain TO KEEP IT",
+                (true, true) => "YOU'RE CAPTAIN - !captain TO DROP OUT",
+                (false, true) => "YOU'RE IN - !captain TO DROP OUT",
+                _ when captains.All(captain => captain.SignedUp) => "BOTH SPOTS TAKEN",
+                _ => "!captain TO TAKE A RANDOM PICK'S SPOT",
+            }),
+            Section.Of([.. captains.Select(captain =>
+                $"{Clip(captain.Name)} - {(captain.SignedUp ? "SIGNED UP" : "RANDOM")}")]),
+            Section.Of(spares.Count == 0 ? null : "ALSO SIGNED UP"),
+            Section.List(Grid(spares.Select(Clip))),
+        ], $"{seconds}s", ticks);
+
     // The one board left once somebody has voted.
     internal static string VotedPanel(string? captains, List<string> maps, List<string> missing,
         int seconds, int voted, int voters, int ticks) =>

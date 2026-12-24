@@ -305,6 +305,20 @@ public class CaptainCandidateTests
         Assert.Empty(MatchRules.CaptainCandidates([], other: 0, volunteers: new HashSet<ulong>(), votedTheMapIn: new HashSet<ulong>()));
     }
 
+    // --- the last call for captains -----------------------------------------------------------------
+
+    [Theory]
+    [InlineData(new ulong[] { }, false, 1, 2)]           // nobody: the random two stand
+    [InlineData(new ulong[] { 1 }, false, 1, 2)]         // a pick opting in changes nothing by itself
+    [InlineData(new ulong[] { 1, 2, 3 }, false, 1, 2)]   // both opted in: nobody can take it
+    [InlineData(new ulong[] { 3, 1 }, false, 1, 3)]      // the one who did not is replaced
+    [InlineData(new ulong[] { 3, 2, 4 }, true, 3, 2)]
+    [InlineData(new ulong[] { 3 }, false, 3, 2)]         // one volunteer, two random picks: either goes
+    [InlineData(new ulong[] { 3 }, true, 1, 3)]
+    [InlineData(new ulong[] { 4, 3, 5 }, true, 4, 3)]
+    public void TheLastCallKeepsAPickWhoSignedUp(ulong[] volunteers, bool secondGoes, ulong one, ulong two) =>
+        Assert.Equal((one, two), MatchRules.LastCallCaptains(1, 2, volunteers, secondGoes));
+
     // --- the round whose MVP is never awarded -----------------------------------------------------
     //
     // Asked at a round start, where roundsPlayed is the count before the round. Off by one here is

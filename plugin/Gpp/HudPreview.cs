@@ -105,6 +105,11 @@ public partial class Gpp
                     missing, left, cast, PreviewNames.Length, _hudTicks), null, null);
             }),
 
+            ("last call for captains", left => (WorldLayout.LastCallPanel(
+                [(PreviewNames[0], left < 8), (PreviewNames[5], false)],
+                [.. PreviewNames.Skip(6).Take((PreviewSeconds - left) / 4)],
+                false, false, left, _hudTicks), null, null)),
+
             ("waiting for the captains", left => (WorldLayout.MainPanel("waiting for the captains",
             [
                 WorldLayout.Section.Of("STILL LOADING"),

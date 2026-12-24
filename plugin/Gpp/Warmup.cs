@@ -28,6 +28,7 @@ public partial class Gpp
         // Phase state first, so nothing below is fighting a timer that is still running.
         CloseCaptainOptIn(draw: false);
         ResetVote();
+        ResetLastCall();
         ResetKnife();
         ResetDraft();
         StopHud();

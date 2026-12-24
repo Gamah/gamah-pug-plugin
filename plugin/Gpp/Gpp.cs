@@ -14,6 +14,7 @@ public enum PugPhase
 {
     Idle,
     MapVote,
+    LastCall,
     CaptainKnife,
     Draft,
 }
@@ -402,6 +403,7 @@ public partial class Gpp : BasePlugin, IPluginConfig<GppConfig>
         {
             PugPhase.MapVote => $"Map vote running, {_votes.Count} vote(s) in, {_voteSecondsLeft}s left"
                 + (_votePoolOpen ? $", {VolunteerCount()} up for captain." : "."),
+            PugPhase.LastCall => $"Last call for captains, {_lastCallSecondsLeft}s left.",
             PugPhase.CaptainKnife => $"Captains knifing for first pick, {_knifeSecondsLeft}s left.",
             PugPhase.Draft => DraftStatus(),
             _ => MatchRunning
@@ -426,10 +428,12 @@ public partial class Gpp : BasePlugin, IPluginConfig<GppConfig>
         string what = _phase switch
         {
             PugPhase.MapVote => "Map vote",
+            PugPhase.LastCall => "Last call for captains",
             PugPhase.CaptainKnife => "Knife for first pick",
             _ => "Draft",
         };
         ResetVote();
+        ResetLastCall();
         _volunteers.Clear();   // a cancelled vote takes its captain sign-up with it
         ResetKnife();
         ResetDraft();
