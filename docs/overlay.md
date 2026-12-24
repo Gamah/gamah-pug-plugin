@@ -2,7 +2,7 @@
 
 Everything the pug asks the room for is drawn in the world, not in chat: three `point_worldtext` boards
 per player, the middle one carrying whatever is being asked for and the two beside it carrying the
-teams. Each player gets their own entities, filtered out of everybody else's `CheckTransmit`, so ten
+teams, or the rest of the map vote. Each player gets their own entities, filtered out of everybody else's `CheckTransmit`, so ten
 people do not read ten overlapping boards hanging in the same room.
 
 `!pug preview` plays every panel in order - ten of them, fifteen seconds each, numbers called out in
@@ -18,6 +18,9 @@ during a draft. The captain knife and a live pause are drawn with nothing else.
 | --- | --- |
 | Middle | The instruction, as a title, and whatever has to be read to act on it. Twelve lines. |
 | Left, right | Team A and Team B, in that order for everybody. Label, captain, then ten slots. |
+
+The map vote uses all three before there are teams: maps on the left and middle, clock under the middle,
+captain sign-up and who has not voted on the right. Voting collapses it to one board.
 
 Team A is always the left board for every viewer, whatever side they end up on. Ten people looking at
 the same board is what lets somebody say "you're on A" out loud and have it mean something.
@@ -68,10 +71,9 @@ rotation is the body yaw rather than the aim.
 
 ## Where the boards sit
 
-The boards move one slot to the left for any phase the room is not held still in - the map vote, the
-ready prompt, the side choice, the opening pause - and keep the middle only during the draft, which
-freezes everybody. A board straight ahead is a solid object in front of the face, and a vote is not
-worth being shot over. `hud_float_left` turns it off; the shift is one `SideGap` with the toe-in of
+Three boards stay put. A lone board moves one slot to the left while people can move, because straight
+ahead it is a solid object in front of the face. The map vote is three boards until you vote, on
+purpose: it is in the way until you answer it. `hud_float_left` turns it off; the shift is one `SideGap` with the toe-in of
 the slot it lands in, so `!pug sides` still tunes both together. One function, `Placement`, answers
 where a board goes and which way it faces - the re-aim check reads the same answer, or it would
 re-teleport a floated board once a second forever.

@@ -379,4 +379,52 @@ internal static class WorldLayout
         string text = $"TEAM {label.ToUpperInvariant()}\n\n" + string.Join('\n', lines);
         return Fixed(text, TeamBoardLines, TeamBoardWidth);
     }
+
+    // --- the map vote -------------------------------------------------------------------------------
+
+    private const int VotePerRow = 2;
+    private const int VoteCaptainsShown = 6;
+
+    internal static string VoteCell(int number, string map, int votes) =>
+        Cell(number, map) + (votes > 0 ? $" ({votes})" : "");
+
+    // First half of the ballot left, second half centre. Both carry a footer so both page at the same
+    // height; past 36 maps they page.
+    internal static (string Left, string Centre) VoteBoards(List<string> cells, int seconds, int voted, int voters, int ticks)
+    {
+        int half = (cells.Count + 1) / 2;
+        return (
+            MainPanel("MAPS", [Section.List(Grid(cells.Take(half), VotePerRow))], "!<NUMBER> TO VOTE", ticks),
+            MainPanel("PICK A MAP", [Section.List(Grid(cells.Skip(half), VotePerRow))],
+                Footer($"{seconds}s", $"{voted}/{voters} VOTED"), ticks));
+    }
+
+    // Captains on top, who has not voted underneath. `captains` is null when there is no sign-up.
+    internal static string VoteSideBoard(List<string>? captains, bool mine, List<string> missing, int ticks)
+    {
+        var waiting = Section.List(Grid(missing.Select(Clip)));
+        if (captains == null) return MainPanel("STILL VOTING", [waiting], null, ticks);
+
+        var shown = captains.Take(VoteCaptainsShown).Select(Clip).ToList();
+        if (captains.Count > VoteCaptainsShown) shown[^1] = $"+{captains.Count - VoteCaptainsShown + 1} MORE";
+
+        return MainPanel("CAPTAINS",
+        [
+            Section.Of([mine ? "YOU'RE IN - !captain TO DROP OUT" : "!captain TO SIGN UP",
+                .. captains.Count == 0 ? ["NOBODY YET"] : Grid(shown)]),
+            Section.Of(missing.Count == 0 ? null : "STILL VOTING"),
+            waiting,
+        ], null, ticks);
+    }
+
+    // The one board left once somebody has voted.
+    internal static string VotedPanel(string? captains, List<string> maps, List<string> missing,
+        int seconds, int voted, int voters, int ticks) =>
+        MainPanel($"{voted}/{voters} VOTED",
+        [
+            Section.Of(captains),
+            Section.List(Grid(maps, VotePerRow)),
+            Section.Of(missing.Count == 0 ? null : "STILL VOTING"),
+            Section.List(Grid(missing.Select(Clip))),
+        ], Footer($"{seconds}s", "!<NUMBER> TO CHANGE"), ticks);
 }

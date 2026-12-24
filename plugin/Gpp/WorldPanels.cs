@@ -101,97 +101,48 @@ public partial class Gpp
 
     // --- map vote ----------------------------------------------------------------------------------
 
+    // Three boards until you vote, then one off to the side.
     private void WorldVotePanel()
     {
         _keepCentred = false;
         var tally = new int[_ballot.Count];
         foreach (var index in _votes.Values) tally[index]++;
 
-        var ballot = _ballot
-            .Select((map, index) => WorldLayout.Cell(index + 1,
-                map.Label + (tally[index] > 0 ? " " + new string('*', Math.Min(tally[index], 5)) : "")))
-            .ToList();
+        var cells = _ballot.Select((map, index) => WorldLayout.VoteCell(index + 1, map.Label, tally[index])).ToList();
+        var picked = cells.Where((_, index) => tally[index] > 0).ToList();
 
         var voters = HumanPlayers().Where(player => !player.IsBot).ToList();
         var missing = voters.Where(player => !_votes.ContainsKey(Id(player))).Select(player => player.PlayerName).ToList();
+        int voted = voters.Count - missing.Count;
 
-        // The captain sign-up shares this panel, because it shares the clock. It sits above the ballot:
-        // it is the thing with no second chance - the vote closes the moment the last person votes - and
-        // a block under a six-map ballot is a block nobody read.
-        var pool = _volunteers.Where(steamId => PlayerBySteamId(steamId) != null).Select(Name).ToList();
+        var captains = _votePoolOpen
+            ? _volunteers.Where(steamId => PlayerBySteamId(steamId) != null).Select(Name).ToList()
+            : null;
 
-        // Somebody who has not voted gets the ballot and nothing else - they cannot act on who else has
-        // voted, and a list of names next to the maps is what makes people type the wrong number. Once
-        // they have voted the ballot has done its job and the panel turns into the thing they can act
-        // on: who to go and shout at.
+        var (left, centre) = WorldLayout.VoteBoards(cells, _voteSecondsLeft, voted, voters.Count, _hudTicks);
+
         foreach (var player in voters)
         {
-            bool inPool = _volunteers.Contains(Id(player));
-            // The one line of the captain block that is about this player, and the only one they can act
-            // on. Somebody already in keeps being told so, because the whole point of volunteering early
-            // is not having to wonder whether it took.
-            // The count is in it because the two facts arrive together: somebody who has put their hand
-            // up wants to know it took, and whether three other people did too.
-            string? poolAsk = !_votePoolOpen ? null
-                : MatchRules.CaptainPoolLine(pool.Count, inPool);
-
-            string panel = _votes.ContainsKey(Id(player))
-                // Somebody who has voted gets the whole ballot with its tally against it - every map,
-                // every time, so the board is one shape and the stars are the only thing moving - and
-                // who is holding the vote up underneath. The count is gone from the title: with the
-                // names of everyone still voting on the board, "7/10" is the same fact twice.
-                ? WorldLayout.MainPanel(poolAsk ?? $"{_votes.Count}/{voters.Count} VOTED",
-                    [
-                        new([.. WorldLayout.Grid(Tally(tally))]),
-                        WorldLayout.Section.Of(missing.Count == 0 ? null : "STILL VOTING:"),
-                        WorldLayout.Section.List(WorldLayout.Grid(missing.Select(WorldLayout.Clip))),
-                    ],
-                    WorldLayout.Footer("!<NUMBER> CHANGES YOUR VOTE", $"{_voteSecondsLeft}s"),
-                    _hudTicks)
-                // Somebody who has not voted gets the captain block and the ballot, and not a word about
-                // who else has voted - they cannot act on it, and a list of names next to the maps is
-                // what makes people type the wrong number. The count rides in the footer instead.
-                : WorldLayout.MainPanel("PICK A MAP - TYPE THE NUMBER IN CHAT",
-                    [
-                        // The ask, then what it is for. The sign-up rides on this screen because it
-                        // shares the clock, which also means it is read in a hurry - so it says what
-                        // .captain does rather than leaving a count to imply it.
-                        WorldLayout.Section.Of([poolAsk,
-                            !_votePoolOpen ? null
-                                : inPool ? ".captain AGAIN TO TAKE IT BACK"
-                                : ".captain TO CAPTAIN - TWO ARE DRAWN",
-                            .. PoolLines(pool)]),
-                        WorldLayout.Section.List(WorldLayout.Grid(ballot)),
-                    ],
-                    WorldLayout.Footer($"{_voteSecondsLeft}s", $"{_votes.Count}/{voters.Count} VOTED"),
-                    _hudTicks);
-            WorldShow(player, panel);
+            bool mine = InCaptainPool(Id(player));
+            if (_votes.ContainsKey(Id(player)))
+            {
+                WorldShow(player, WorldLayout.VotedPanel(
+                    captains == null ? null : MatchRules.CaptainPoolLine(captains.Count, mine),
+                    picked, missing, _voteSecondsLeft, voted, voters.Count, _hudTicks));
+            }
+            else if (ViewPawn(player) == null)
+            {
+                // Without a pawn only the first lines of the main board are shown, as centre text, so
+                // it has to start at map 1.
+                WorldShow(player, WorldLayout.MainPanel("PICK A MAP - !<NUMBER>",
+                    [WorldLayout.Section.List(WorldLayout.Grid(cells))], $"{_voteSecondsLeft}s", _hudTicks));
+            }
+            else
+            {
+                WorldShow(player, centre, left, WorldLayout.VoteSideBoard(captains, mine, missing, _hudTicks));
+            }
         }
     }
-
-    // Who has their hand up, under the ask. Three lines at most: past nine names the board is being spent
-    // on a fact the pool's own members already know, and the ballot underneath is what needs the room.
-    private const int PoolNamesShown = 9;
-
-    private List<string> PoolLines(List<string> pool)
-    {
-        if (!_votePoolOpen) return [];
-        if (pool.Count == 0) return ["NOBODY YET - CAPTAINS DRAWN AT RANDOM"];
-
-        var shown = pool.Take(PoolNamesShown).Select(WorldLayout.Clip).ToList();
-        if (pool.Count > PoolNamesShown) shown[^1] = $"+{pool.Count - PoolNamesShown + 1} MORE";
-
-        var rows = WorldLayout.Grid(shown);
-        rows[0] = "IN: " + rows[0];
-        return rows;
-    }
-
-    // Every map with its votes against it, in ballot order so a map does not move as the votes land -
-    // somebody watching for their own vote to appear should not have to find the map again first.
-    // Numbered, because another !<number> while the vote is up changes the vote.
-    private List<string> Tally(int[] tally) =>
-        _ballot.Select((map, index) =>
-            $"{WorldLayout.Cell(index + 1, map.Label)} {new string('*', Math.Min(tally[index], 5))}".TrimEnd()).ToList();
 
     // --- waiting for the room to come back after the map change -------------------------------------
 

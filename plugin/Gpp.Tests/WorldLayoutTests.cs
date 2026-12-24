@@ -182,32 +182,73 @@ public class WorldLayoutTests
 
     private static int Widest(string panel) => panel.Split('\n').Max(HudMetrics.Width);
 
-    // The captain pool as WorldPanels lays it out: the names in a grid with the first row labelled.
-    private static List<string> PoolRows(IEnumerable<string> pool)
+    private static void AssertBoard(string board)
     {
-        var rows = WorldLayout.Grid(pool.Select(WorldLayout.Clip));
-        rows[0] = "IN: " + rows[0];
-        return rows;
+        Assert.Equal(WorldLayout.PanelLines, WorldLayout.LineCount(board));
+        Assert.DoesNotContain("...", board);
+        Assert.All(board.Split('\n'), line => Assert.NotEqual(0, line.Length));
+        Assert.Equal(HudMetrics.Width(WorldLayout.Rule(WorldLayout.BoardWidth)), Widest(board));
     }
 
-    // The ask is the one line on that panel with no second chance - the vote closes the moment the last
-    // person votes - so it may not be what pages away when the ballot is the whole pool.
-    [Fact]
-    public void TheCaptainAskSurvivesTheWholePoolOnTheBallot()
+    // Every map is on one of the two boards, or on a later page of it.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(20)]
+    [InlineData(36)]
+    [InlineData(37)]
+    [InlineData(80)]
+    public void EveryMapOnTheBallotIsShown(int maps)
     {
-        string panel = WorldLayout.MainPanel("pick a map - type the number in chat",
-        [
-            WorldLayout.Section.Of(["TYPE !captain TO JOIN THE CAPTAIN POOL", .. PoolRows(Names.Take(9))]),
-            WorldLayout.Section.List(WorldLayout.Grid(Maps.Select((m, i) => WorldLayout.Cell(i + 1, m)))),
-        ], WorldLayout.Footer("45s", "7/10 VOTED"), 0);
+        var cells = Enumerable.Range(1, maps).Select(n => WorldLayout.VoteCell(n, "WWWWWWWWWWWWWWWW", 10)).ToList();
+        string seen = "";
+        for (int ticks = 0; ticks < 60; ticks += 3)
+        {
+            var (left, centre) = WorldLayout.VoteBoards(cells, 90, 10, 20, ticks);
+            if (ticks == 0) { Show($"left, {maps} maps", left); Show($"centre, {maps} maps", centre); }
+            AssertBoard(left);
+            AssertBoard(centre);
+            Assert.Contains("90s", centre);
+            Assert.Equal(maps > 36, left.Contains("page "));
+            seen += left + "\n" + centre + "\n";
+        }
+        for (int n = 1; n <= maps; n++) Assert.Contains($"!{n,-2} ", seen);
+    }
 
-        Show("vote + sign-up, 17 maps and 9 hands up", panel);
-        Assert.Equal(WorldLayout.PanelLines, WorldLayout.LineCount(panel));
-        Assert.Contains("!captain", panel);
-        Assert.Contains("IN: ", panel);
-        // Paged, not cut: the last resort that drops lines from the bottom prints "..." when it fires.
-        Assert.DoesNotContain("...", panel);
-        Assert.Contains("page 1/", panel);
+    [Theory]
+    [InlineData(0, 10, false)]
+    [InlineData(6, 10, false)]
+    [InlineData(18, 18, true)]
+    [InlineData(2, 0, false)]
+    [InlineData(-1, 18, false)]     // no sign-up
+    public void TheVoteSideBoardFits(int captains, int missing, bool pages)
+    {
+        string board = WorldLayout.VoteSideBoard(captains < 0 ? null : [.. Names.Take(captains)], false,
+            [.. Names.Take(missing)], 0);
+
+        Show($"side, {captains} captains, {missing} missing", board);
+        AssertBoard(board);
+        Assert.Equal(captains >= 0, board.Contains("!captain"));
+        Assert.Equal(missing > 0, board.Contains("STILL VOTING"));
+        Assert.Equal(pages, board.Contains("page "));
+    }
+
+    [Theory]
+    [InlineData(1, 9)]
+    [InlineData(6, 4)]
+    [InlineData(9, 1)]
+    [InlineData(17, 1)]
+    [InlineData(10, 10)]
+    public void TheVotedPanelFits(int maps, int missing)
+    {
+        string board = WorldLayout.VotedPanel(MatchRules.CaptainPoolLine(3, true),
+            [.. Maps.Take(maps).Select((m, i) => WorldLayout.VoteCell(i + 1, m, 1))],
+            [.. Names.Take(missing)], 42, 10, 20, 0);
+
+        Show($"voted, {maps} maps, {missing} missing", board);
+        AssertBoard(board);
+        Assert.Contains("42s", board);
+        Assert.Contains("STILL VOTING", board);
     }
 
     // Every panel in a pug, at its worst, measured: same height, same width, and the text centred in the
@@ -226,15 +267,6 @@ public class WorldLayoutTests
                 WorldLayout.Section.Of("STILL TO ANSWER"),
                 WorldLayout.Section.List(WorldLayout.Grid(Names.Skip(2))),
             ], WorldLayout.Footer("type !captain", "20s"), 0),
-
-            // The vote carries the captain sign-up, so the worst case is the ask, nine hands up and the
-            // whole pool on the ballot - the panel that has the most on it of any in a pug.
-            ["ballot + sign-up"] = WorldLayout.MainPanel("pick a map - type the number in chat",
-            [
-                WorldLayout.Section.Of(["TYPE !captain TO JOIN THE CAPTAIN POOL",
-                    .. PoolRows(Names.Take(9))]),
-                WorldLayout.Section.List(WorldLayout.Grid(Maps.Select((m, i) => WorldLayout.Cell(i + 1, m)))),
-            ], WorldLayout.Footer("45s", "7/10 VOTED"), 0),
 
             ["ballot"] = WorldLayout.MainPanel("pick a map",
                 [WorldLayout.Section.List(WorldLayout.Grid(Maps.Select((m, i) => WorldLayout.Cell(i + 1, m))))],

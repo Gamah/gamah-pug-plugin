@@ -40,7 +40,18 @@ public partial class Gpp
         var teamA = PreviewNames.Take(5).ToList();
         var teamB = PreviewNames.Skip(5).Take(5).ToList();
         var pool = PreviewNames.Select((name, index) => WorldLayout.Cell(index + 1, name)).ToList();
-        var ballot = Config.MapPool.Select((map, index) => WorldLayout.Cell(index + 1, map.Label)).ToList();
+
+        // Votes pile onto a few maps and the lead changes hands, as in a real vote.
+        List<string> VoteCells(int cast)
+        {
+            int[] favourites = [1, 3, 0, 1, 3, 1, 0, 5, 3, 1];
+            var tally = new int[Config.MapPool.Count];
+            for (int vote = 0; vote < cast && tally.Length > 0; vote++)
+            {
+                tally[favourites[vote % favourites.Length] % tally.Length]++;
+            }
+            return Config.MapPool.Select((map, index) => WorldLayout.VoteCell(index + 1, map.Label, tally[index])).ToList();
+        }
 
         // The panels that are about a list getting shorter are the ones that have to be watched moving:
         // a still screenshot of "waiting on four people" says nothing about whether the panel reads as
@@ -77,40 +88,21 @@ public partial class Gpp
                 ], WorldLayout.Footer("type !captain", $"{left}s"), _hudTicks), null, null);
             }),
 
-            ("map vote, not voted yet", left => (WorldLayout.MainPanel("pick a map",
-            [
-                WorldLayout.Section.List(WorldLayout.Grid(ballot)),
-            ], WorldLayout.Footer("type the number in chat", $"{left}s"), _hudTicks), null, null)),
+            ("map vote, not voted yet", left =>
+            {
+                var missing = Dwindling(PreviewNames, left);
+                var (maps, centre) = WorldLayout.VoteBoards(VoteCells(PreviewNames.Length - missing.Count), left,
+                    PreviewNames.Length - missing.Count, PreviewNames.Length, _hudTicks);
+                return (centre, maps, WorldLayout.VoteSideBoard([.. PreviewNames.Take(4)], false, missing, _hudTicks));
+            }),
 
             ("map vote, already voted", left =>
             {
-                var missing = Dwindling(PreviewNames.Skip(2), left);
+                var missing = Dwindling(PreviewNames.Skip(1), left);
                 int cast = PreviewNames.Length - missing.Count;
-
-                // Votes spread over the real map pool and climb as they land, which is what somebody who
-                // has already voted is actually watching.
-                // Votes pile onto a few maps rather than spreading one each - which is what a real vote
-                // looks like, and the only version that shows a map with four stars next to one with
-                // two. The lead changes hands on the way, because that is the moment worth watching.
-                var tally = Config.MapPool.Select((map, index) => (map.Label, Votes: 0)).ToList();
-                int[] favourites = [1, 3, 0, 1, 3, 1, 0, 5, 3, 1, 3, 0, 5, 1, 3, 0, 1, 3, 5, 1];
-                for (int vote = 0; vote < cast && tally.Count > 0; vote++)
-                {
-                    int on = favourites[vote % favourites.Length] % tally.Count;
-                    tally[on] = (tally[on].Label, tally[on].Votes + 1);
-                }
-                var cells = tally.Where(entry => entry.Votes > 0)
-                    .OrderByDescending(entry => entry.Votes)
-                    .Select(entry => $"{WorldLayout.Clip(entry.Label)} {new string('*', entry.Votes)}")
-                    .ToList();
-
-                return (WorldLayout.MainPanel("you voted mirage",
-                [
-                    WorldLayout.Section.Of($"{cast}/{PreviewNames.Length} VOTED - WAITING ON"),
-                    WorldLayout.Section.List(WorldLayout.Grid(missing)),
-                    WorldLayout.Section.Of("VOTES"),
-                    new([.. WorldLayout.Grid(cells)]),
-                ], WorldLayout.Footer("!1-!9 changes your vote", $"{left}s"), _hudTicks), null, null);
+                return (WorldLayout.VotedPanel(MatchRules.CaptainPoolLine(4, true),
+                    VoteCells(cast).Where(cell => cell.EndsWith(')')).ToList(),
+                    missing, left, cast, PreviewNames.Length, _hudTicks), null, null);
             }),
 
             ("waiting for the captains", left => (WorldLayout.MainPanel("waiting for the captains",
