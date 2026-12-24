@@ -195,6 +195,8 @@ public class WorldLayoutTests
     [InlineData(1)]
     [InlineData(5)]
     [InlineData(20)]
+    [InlineData(21)]
+    [InlineData(23)]
     [InlineData(36)]
     [InlineData(37)]
     [InlineData(80)]
