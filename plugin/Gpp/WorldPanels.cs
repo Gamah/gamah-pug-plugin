@@ -25,8 +25,19 @@ public partial class Gpp
     // is the one part of a pug that is aim.
     private void WorldHide() => ClearWorldPanels();
 
-    private void WorldShow(CCSPlayerController player, string panel, string? left = null, string? right = null) =>
-        ShowWorldPanel(player, panel, left, right);
+    // Caught per player: these run in a loop over the room, and one throw would freeze the boards of
+    // everybody after them.
+    private void WorldShow(CCSPlayerController player, string panel, string? left = null, string? right = null)
+    {
+        try
+        {
+            ShowWorldPanel(player, panel, left, right);
+        }
+        catch (Exception error)
+        {
+            Logger.LogError(error, "World panel failed for slot {Slot}", player.Slot);
+        }
+    }
 
     // The two team boards, one to each side. Team A is always the left one for everybody, whatever side
     // they end up on and whoever they are: ten people looking at the same board is what makes "you're on

@@ -473,10 +473,12 @@ public partial class Gpp
         if (pawn == null || pawn.AbsOrigin == null) return;
         if (!panel.Live.Any()) return;
 
-        if (_follow != Follow.Teleport && panel.ParentedTo != (int)pawn.Index)
+        if (_follow != Follow.Teleport
+            && (panel.ParentedTo != (int)pawn.Index || panel.Orient == null || !panel.Orient.IsValid))
         {
             // New pawn, which means a respawn or a round restart: the old parent is dead and the boards
-            // are floating where that pawn used to be.
+            // are floating where that pawn used to be. The orient is checked too because a new pawn can
+            // reuse the old one's index.
             Rehang(player, panel);
             return;
         }
@@ -487,7 +489,7 @@ public partial class Gpp
             // one case that cannot be seen from here: a freeze taken while the orient was still turning,
             // which leaves a board permanently off to one side. One comparison a second, and a single
             // teleport to put it right, rather than an angle on the wire every tick.
-            if (panel.Orient == null || !panel.Orient.IsValid || panel.Orient.AbsRotation == null) return;
+            if (panel.Orient?.AbsRotation == null) return;
 
             for (int which = 0; which < panel.Boards.Length; which++)
             {

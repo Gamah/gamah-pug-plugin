@@ -251,6 +251,39 @@ public class WorldLayoutTests
         Assert.Contains("STILL VOTING", board);
     }
 
+    // The voted panel as it was: the whole ballot fixed, only the names paging.
+    [Theory]
+    [InlineData(20)]
+    [InlineData(24)]
+    [InlineData(40)]
+    public void AnOverfullPanelKeepsItsClock(int maps)
+    {
+        string panel = WorldLayout.MainPanel("3 UP FOR CAPTAIN - YOU ARE IN",
+        [
+            new([.. WorldLayout.Grid(Enumerable.Range(1, maps).Select(n => WorldLayout.Cell(n, "mirage")))]),
+            WorldLayout.Section.Of("STILL VOTING:"),
+            WorldLayout.Section.List(WorldLayout.Grid(Names.Take(9))),
+        ], WorldLayout.Footer("!<NUMBER> CHANGES YOUR VOTE", "42s"), 0);
+
+        Show($"old voted panel, {maps} maps", panel);
+        Assert.Equal(WorldLayout.PanelLines, WorldLayout.LineCount(panel));
+        Assert.Contains("42s", panel);
+    }
+
+    [Fact]
+    public void TheVotedPanelFitsAnyRoom()
+    {
+        for (int maps = 1; maps <= 20; maps++)
+        for (int missing = 0; missing <= 20 - maps; missing++)
+        {
+            string board = WorldLayout.VotedPanel(MatchRules.CaptainPoolLine(3, true),
+                [.. Enumerable.Range(1, maps).Select(n => WorldLayout.VoteCell(n, "mirage", 1))],
+                [.. Enumerable.Repeat("Fitzwilliam", missing)], 42, maps, 20, 0);
+            AssertBoard(board);
+            Assert.Contains("42s", board);
+        }
+    }
+
     // Every panel in a pug, at its worst, measured: same height, same width, and the text centred in the
     // same place. A board that is one space wider than the last one walks across the screen as it
     // updates, which is exactly what "the centre panel is wandering to the left" was.

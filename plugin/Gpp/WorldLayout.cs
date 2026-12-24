@@ -204,12 +204,14 @@ internal static class WorldLayout
 
         // A panel whose fixed sections alone overrun the budget is a caller bug - the tests assert every
         // real panel's worst case fits - but it must not take the title off the top of the view, because
-        // the title is the instruction. So the last resort drops lines from the bottom of the body and
-        // says it did.
+        // the title is the instruction, or the clock off the bottom. So the last resort drops lines from
+        // the bottom of the body and says it did.
         var lines = text.ToString().Split('\n');
         if (lines.Length > BodyLines)
         {
-            return string.Join('\n', lines.Take(BodyLines - 1)) + "\n...";
+            return tail.Length > 0
+                ? string.Join('\n', lines.Take(BodyLines - 2)) + $"\n...\n{tail}"
+                : string.Join('\n', lines.Take(BodyLines - 1)) + "\n...";
         }
         return string.Join('\n', lines);
     }
