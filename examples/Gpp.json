@@ -133,6 +133,16 @@
       "name": "cs_crackhouse_remake_d_prefab",
       "workshop_id": "3192112951",
       "display": "Crackhouse"
+    },
+    {
+      "name": "de_dust_hr",
+      "workshop_id": "3127729110",
+      "display": "Dust"
+    },
+    {
+      "name": "dolls",
+      "workshop_id": "3073384529",
+      "display": "Dolls"
     }
   ]
 }
