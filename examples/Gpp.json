@@ -55,6 +55,7 @@
   },
   "warmup_money": 16000,
   "new_player_money_step": 1,
+  "new_player_money_max": 8000,
   "hud_float_left": true,
   "hud_float_gap": 0.0,
   "admin_flag": "@css/config",

@@ -75,7 +75,7 @@ public partial class Gpp
         int? target = MatchRules.NewPlayerMoney(
             (side.Count > 0 ? side : _roundStartWorth).Select(p => p.Worth),
             Config.NewPlayerMoneyStep,
-            ConVar.Find("mp_maxmoney")?.GetPrimitiveValue<int>() ?? 16000);
+            Math.Min(Config.NewPlayerMoneyMax, ConVar.Find("mp_maxmoney")?.GetPrimitiveValue<int>() ?? 16000));
         if (target is not { } amount || amount <= money.Account) return;
 
         int before = money.Account;

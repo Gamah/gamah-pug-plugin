@@ -421,5 +421,12 @@ public class NewPlayerMoneyTests
     public void CapsAtMaxMoney() => Assert.Equal(16000, Money(1, 19400, 20000, 22000));
 
     [Fact]
+    public void CapsAtTheConfiguredMost()
+    {
+        Assert.Equal(8000, MatchRules.NewPlayerMoney([4000, 9000, 12000], 1, 8000));
+        Assert.Equal(6500, MatchRules.NewPlayerMoney([4000, 5000, 6500], 1, 8000));
+    }
+
+    [Fact]
     public void PistolRoundIsStartMoney() => Assert.Equal(800, Money(1, 800, 800, 800, 800));
 }

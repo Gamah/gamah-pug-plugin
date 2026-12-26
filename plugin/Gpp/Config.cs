@@ -257,6 +257,10 @@ public class GppConfig : BasePluginConfig
     // many places richer than the middle one. 0 is the middle, -1 leaves them on the engine's own money.
     [JsonPropertyName("new_player_money_step")] public int NewPlayerMoneyStep { get; set; } = 1;
 
+    // The most that raise goes to. Prices and awards are multiples of 50 (only the fine for
+    // shooting a hostage is not), so keep this one too or the balance stays off by the odd dollars.
+    [JsonPropertyName("new_player_money_max")] public int NewPlayerMoneyMax { get; set; } = 8000;
+
     // Seconds the engine draws a practising player's grenade trail for (.smokes). 0 turns the whole
     // feature off, command and all.
     [JsonPropertyName("smoke_trail_seconds")] public int SmokeTrailSeconds { get; set; } = 20;
