@@ -139,7 +139,8 @@ The schema and its three statements are in `StatsStore.cs`, with no CounterStrik
 - **The plugin places nobody once the match is live.** From `GoLive` - the restart into round one's
   freeze time - to the end of the match, arrivals, side picks, switches and spawns are the engine's, and
   the engine assigns a team to anyone who sits in the team-select menu past `mp_force_pick_time`.
-  `spectate_mid_match_joins` only covers the knife and the side choice.
+  `spectate_mid_match_joins` only covers the knife and the side choice. What it does write is a new
+  player's money, once, in their first freeze time.
 - Scores live on the `cs_team_manager` entities, per side (`CT` / `TERRORIST`), so reading a *team's*
   score means knowing which side it is on. The plugin tracks that in one field, flipped by `.switch` and
   by every half swap. The swap rounds - the half and every overtime half - are the one piece of

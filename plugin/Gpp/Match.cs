@@ -480,6 +480,7 @@ public partial class Gpp
     private void GoLive()
     {
         _matchPhase = MatchPhase.Live;
+        ForgetNewPlayerMoney();
         StopReadyHud();
         StopReadyPhase();
         ExecPhaseCfg(Config.Match.LiveCfg, LiveFallback, "Live");

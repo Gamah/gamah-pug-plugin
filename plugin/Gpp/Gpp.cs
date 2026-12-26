@@ -51,6 +51,7 @@ public partial class Gpp : BasePlugin, IPluginConfig<GppConfig>
         HookDrawVote();
         HookGuardedCommands();
         HookJoins();
+        HookNewPlayerMoney();
         HookCaptainKnife();
         HookFunCommands();
         HookSmokePractice();

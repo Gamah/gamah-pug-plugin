@@ -162,6 +162,7 @@ load**. [`../examples/Gpp.json`](../examples/Gpp.json) is a filled-in one.
 - `restart_warning_seconds` (30) — the countdown on `!pug restart`. The idle panel's `!restart` uses 10,
   since whoever picked it is standing there waiting
 - `warmup_money` (16000) — see below
+- `new_player_money_step` (1) — what somebody new to a live match starts on. See below
 - `smoke_trail_seconds` (20) — how long `.smokes` draws a practising player's grenade trail for. 0 turns
   the feature off, command and all. See below
 - `smoke_marker_seconds` (10) — how long a pillar stands where a practising player's smoke popped. 0
@@ -258,6 +259,16 @@ code. [SOURCE: measured on this server, 2026-10-19]
 `warmup_money` (16000) tops every player's account back up once a second for as long as warmup is
 running. `mp_maxmoney` and `mp_startmoney` only set what you are *given*, not what you keep, so without
 this the first rifle and a couple of nades empties a wallet mid-warmup. 0 turns it off.
+
+## New player money
+
+The engine starts somebody new to a live match on $800, plus the round award if they were on a side when
+the round ended. Their first freeze time raises that to what a teammate was worth at the start of the round:
+cash plus saved gear, before anyone bought. `new_player_money_step` picks the teammate - 0 is the middle
+one (the richer of two), 1 (the default) is one place richer, up to the richest, and -1 turns it off. On
+an empty side the other side is used. It only ever raises a balance, and only once per match: the engine
+keeps a player's own money through a side switch and a reconnect.
+[SOURCE: measured over 36 GOTV demos, CS2 1.41.9.6 to 1.42.0.2, 2026-12-25]
 
 ## Smoke practice
 

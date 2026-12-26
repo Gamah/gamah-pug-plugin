@@ -388,3 +388,38 @@ public class CaptainCandidateTests
         }
     }
 }
+
+public class NewPlayerMoneyTests
+{
+    private static int? Money(int step, params int[] worth) => MatchRules.NewPlayerMoney(worth, step, 16000);
+
+    [Fact]
+    public void NobodyToCopyLeavesTheEngineAlone() => Assert.Null(Money(1));
+
+    [Fact]
+    public void MinusOneIsOff() => Assert.Null(Money(-1, 1000, 2000, 3000));
+
+    [Fact]
+    public void StepZeroIsTheMiddle() => Assert.Equal(2000, Money(0, 3000, 1000, 2000));
+
+    [Fact]
+    public void TheRicherOfTwoMiddles() => Assert.Equal(3000, Money(0, 16000, 1000, 3000, 2000));
+
+    [Fact]
+    public void OneStepRicher() => Assert.Equal(5000, Money(1, 1000, 2000, 3000, 4000, 5000, 6000, 7000));
+
+    [Fact]
+    public void StopsAtTheRichest()
+    {
+        Assert.Equal(900, Money(1, 900));
+        Assert.Equal(4000, Money(1, 1000, 2000, 3000, 4000));
+        Assert.Equal(4000, Money(9, 1000, 2000, 3000, 4000));
+    }
+
+    // Gear on top of a full wallet is worth more than a wallet holds.
+    [Fact]
+    public void CapsAtMaxMoney() => Assert.Equal(16000, Money(1, 19400, 20000, 22000));
+
+    [Fact]
+    public void PistolRoundIsStartMoney() => Assert.Equal(800, Money(1, 800, 800, 800, 800));
+}

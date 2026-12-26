@@ -16,6 +16,16 @@ internal static class MatchRules
         return minReady > 0 ? Math.Min(minReady, roster) : roster;
     }
 
+    // What a new player's balance is copied from: the teammate `step` places richer than the middle one,
+    // stopping at the richest. An even team has two middles, and the richer counts. Always somebody's real
+    // figure, never an average. Null with nobody to copy.
+    public static int? NewPlayerMoney(IEnumerable<int> teammatesWorth, int step, int maxMoney)
+    {
+        var worth = teammatesWorth.Order().ToList();
+        if (worth.Count == 0 || step < 0) return null;
+        return Math.Min(worth[Math.Min(worth.Count / 2 + step, worth.Count - 1)], maxMoney);
+    }
+
     // Who the armband goes to when a captain does not come back from the map change. Three tiers, each
     // one only reached when the one above it is empty: whoever put their hand up with !captain and was not
     // drawn, then the room that voted the map in, then anybody present. The caller shuffles what comes

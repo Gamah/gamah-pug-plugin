@@ -253,6 +253,10 @@ public class GppConfig : BasePluginConfig
     // mp_maxmoney and mp_startmoney only set what you are given, not what you keep. 0 turns it off.
     [JsonPropertyName("warmup_money")] public int WarmupMoney { get; set; } = 16000;
 
+    // What somebody new to a live match starts on: the worth - cash plus saved gear - of the teammate this
+    // many places richer than the middle one. 0 is the middle, -1 leaves them on the engine's own money.
+    [JsonPropertyName("new_player_money_step")] public int NewPlayerMoneyStep { get; set; } = 1;
+
     // Seconds the engine draws a practising player's grenade trail for (.smokes). 0 turns the whole
     // feature off, command and all.
     [JsonPropertyName("smoke_trail_seconds")] public int SmokeTrailSeconds { get; set; } = 20;
